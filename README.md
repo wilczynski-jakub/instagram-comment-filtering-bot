@@ -9,13 +9,14 @@ A Netlify scheduled function that checks new Instagram comments every 5 minutes 
 
 | Variable | What it is |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Claude API key |
 | `INSTAGRAM_ACCESS_TOKEN` | Instagram Graph API token |
 | `INSTAGRAM_ACCOUNT_ID` | ID of the Instagram account to moderate |
 | `INSTAGRAM_USERNAME` | Its username, so the bot skips your own comments |
 | `RULES_DOCUMENT_URL` | Google Doc export link, e.g. `https://docs.google.com/document/d/<id>/export?format=txt` |
 | `PROFILE_DESCRIPTION` | Optional: what the profile is about, e.g. `an Instagram profile about travel` |
-| `HIDE_SPAM` | `true` hides spam; anything else only logs the verdicts (trial mode) |
+| `HIDE_COMMENTS` | `true` hides comments that break the rules; anything else only logs the verdicts (trial mode) |
+
+Claude is called through Netlify AI Gateway, so no Anthropic API key is needed.
 
 ## Rules document
 

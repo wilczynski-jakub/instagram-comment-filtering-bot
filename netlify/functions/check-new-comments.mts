@@ -59,7 +59,7 @@ export default async () => {
   const accessToken = readRequiredSetting("INSTAGRAM_ACCESS_TOKEN")
   const accountId = readRequiredSetting("INSTAGRAM_ACCOUNT_ID")
   const ownUsername = readRequiredSetting("INSTAGRAM_USERNAME")
-  const isHidingEnabled = Netlify.env.get("HIDE_SPAM") === "true"
+  const isHidingEnabled = Netlify.env.get("HIDE_COMMENTS") === "true"
   const deadline = Date.now() + TIME_BUDGET_MS
   console.log(`Hiding is ${isHidingEnabled ? "on" : "off (trial mode)"}`)
 
