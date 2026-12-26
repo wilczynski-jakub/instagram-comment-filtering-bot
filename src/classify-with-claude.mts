@@ -9,8 +9,8 @@ function buildInstructions(moderationRules: string) {
   const profileDescription = Netlify.env.get("PROFILE_DESCRIPTION") || DEFAULT_PROFILE_DESCRIPTION
 
   return `You moderate comments on ${profileDescription}.
-The profile owner's rules, written in Polish, are between the <rules> tags.
-UKRYWAJ lists what to hide: set isSpam to true. ZOSTAWIAJ lists what to keep: set isSpam to false.
+The profile owner's rules are between the <rules> tags.
+HIDE lists what to hide: set isSpam to true. KEEP lists what to keep: set isSpam to false.
 
 <rules>
 ${moderationRules}

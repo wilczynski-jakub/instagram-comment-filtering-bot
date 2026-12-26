@@ -19,6 +19,6 @@ A Netlify scheduled function that checks new Instagram comments every 5 minutes 
 
 ## Rules document
 
-The doc must be readable by anyone with the link and contain two headings: `UKRYWAJ` (what to hide) and `ZOSTAWIAJ` (what to keep). Make it view-only, since whoever edits it controls the bot.
+The doc must be readable by anyone with the link and contain two headings: `HIDE` (what to hide) and `KEEP` (what to keep). Make it view-only, since whoever edits it controls the bot.
 
 Comment texts, usernames and verdicts are stored in Netlify Blobs.

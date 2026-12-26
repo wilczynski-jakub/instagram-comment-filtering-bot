@@ -1,7 +1,7 @@
 import { getStore } from "@netlify/blobs"
 import { readRequiredSetting } from "./environment.mts"
 
-const REQUIRED_HEADINGS = ["UKRYWAJ", "ZOSTAWIAJ"]
+const REQUIRED_HEADINGS = ["HIDE", "KEEP"]
 const MAX_RULES_LENGTH = 20000
 const REQUEST_TIMEOUT_MS = 5000
 const CACHE_LIFETIME_MS = 60000
