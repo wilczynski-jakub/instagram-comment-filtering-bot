@@ -1,0 +1,10 @@
+{
+  "name": "instagram-comment-filtering-bot",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@netlify/blobs": "^10.0.0",
+    "@netlify/functions": "latest"
+  }
+}
