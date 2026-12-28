@@ -1,0 +1,169 @@
+const STATUSES = ["HIDDEN", "WOULD_HIDE", "KEPT", "WOULD_KEEP"]
+const URL_SCHEME_PATTERN = /^https?:\/\/(www\.)?/
+const FILTER_CAPTION_LENGTH = 50
+const CUT_MARK = " [...]"
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag)
+
+  if (className) {
+    element.className = className
+  }
+
+  if (text !== undefined) {
+    element.textContent = text
+  }
+
+  return element
+}
+
+function addSection(container, label, content) {
+  container.append(createElement("h3", "", label))
+  container.append(content)
+}
+
+function buildPostLink(postUrl) {
+  const postLink = createElement("a", "", postUrl.replace(URL_SCHEME_PATTERN, ""))
+  postLink.href = postUrl
+  postLink.target = "_blank"
+  postLink.rel = "noopener"
+
+  return postLink
+}
+
+function describePostForFilter(postUrl, postCaption) {
+  const shortUrl = postUrl.replace(URL_SCHEME_PATTERN, "")
+
+  if (!postCaption) {
+    return shortUrl
+  }
+
+  const captionCharacters = Array.from(postCaption.replace(/\s+/g, " ").trim())
+  const captionStart = captionCharacters.slice(0, FILTER_CAPTION_LENGTH).join("")
+  const isCut = captionCharacters.length > FILTER_CAPTION_LENGTH
+
+  return (isCut ? captionStart + CUT_MARK : captionStart) + " (" + shortUrl + ")"
+}
+
+function buildDecisionElement(decision) {
+  const element = createElement("details", "decision")
+  const summary = createElement("summary")
+  const details = createElement("div", "details")
+  element.dataset.status = decision.status
+
+  summary.append(createElement("span", "badge", decision.status))
+  summary.append(createElement("span", "when", decision.decidedAtText))
+  summary.append(createElement("span", "comment-start", decision.text))
+
+  addSection(details, "Comment", createElement("p", "", decision.text))
+  addSection(details, "Reason", createElement("p", "", decision.reason))
+
+  if (decision.note) {
+    addSection(details, "Note", createElement("p", "note", decision.note))
+  }
+
+  if (decision.postCaption) {
+    addSection(details, "Post text", createElement("p", "", decision.postCaption))
+  }
+
+  addSection(details, "Post", buildPostLink(decision.postUrl))
+  addSection(details, "Comment ID", createElement("p", "meta", decision.commentId))
+
+  element.append(summary, details)
+
+  return element
+}
+
+function buildStatusFilter(status, count, activeStatuses, onChange) {
+  const button = createElement("button", "status-filter active", status + " (" + count + ")")
+  button.dataset.status = status
+
+  button.addEventListener("click", () => {
+    if (activeStatuses.has(status)) {
+      activeStatuses.delete(status)
+    } else {
+      activeStatuses.add(status)
+    }
+
+    button.classList.toggle("active", activeStatuses.has(status))
+    onChange()
+  })
+
+  return button
+}
+
+function fillPostFilter(select, decisions) {
+  const captionsByPostUrl = new Map()
+
+  for (const decision of decisions) {
+    if (!captionsByPostUrl.get(decision.postUrl)) {
+      captionsByPostUrl.set(decision.postUrl, decision.postCaption)
+    }
+  }
+
+  const allPostsOption = createElement("option", "", "All posts (" + captionsByPostUrl.size + ")")
+  allPostsOption.value = ""
+  select.append(allPostsOption)
+
+  for (const [postUrl, postCaption] of captionsByPostUrl) {
+    const option = createElement("option", "", describePostForFilter(postUrl, postCaption))
+    option.value = postUrl
+    select.append(option)
+  }
+}
+
+function matchesFilters(decision, activeStatuses, postUrl, searchText) {
+  const searchedText = [decision.text, decision.reason, decision.commentId].join(" ").toLowerCase()
+
+  return activeStatuses.has(decision.status)
+    && (postUrl === "" || decision.postUrl === postUrl)
+    && searchedText.includes(searchText)
+}
+
+function applyFilters(entries, activeStatuses) {
+  const postUrl = document.getElementById("post-filter").value
+  const searchText = document.getElementById("search").value.trim().toLowerCase()
+  let visibleCount = 0
+
+  for (const entry of entries) {
+    const isVisible = matchesFilters(entry.decision, activeStatuses, postUrl, searchText)
+    entry.element.hidden = !isVisible
+    visibleCount += isVisible ? 1 : 0
+  }
+
+  document.getElementById("no-matches").hidden = visibleCount > 0
+}
+
+function setAllOpen(entries, isOpen) {
+  for (const entry of entries) {
+    entry.element.open = isOpen
+  }
+}
+
+const decisions = JSON.parse(document.getElementById("decisions-data").textContent)
+decisions.sort((first, second) => second.decidedAt.localeCompare(first.decidedAt))
+
+const activeStatuses = new Set(STATUSES)
+const entries = decisions.map((decision) => ({ decision, element: buildDecisionElement(decision) }))
+const onFilterChange = () => applyFilters(entries, activeStatuses)
+const statusFilters = document.getElementById("status-filters")
+const decisionList = document.getElementById("decision-list")
+
+document.getElementById("summary-line").textContent = decisions.length + " decisions, newest first"
+
+for (const status of STATUSES) {
+  const count = decisions.filter((decision) => decision.status === status).length
+  statusFilters.append(buildStatusFilter(status, count, activeStatuses, onFilterChange))
+}
+
+fillPostFilter(document.getElementById("post-filter"), decisions)
+
+for (const entry of entries) {
+  decisionList.append(entry.element)
+}
+
+document.getElementById("post-filter").addEventListener("change", onFilterChange)
+document.getElementById("search").addEventListener("input", onFilterChange)
+document.getElementById("expand-all").addEventListener("click", () => setAllOpen(entries, true))
+document.getElementById("collapse-all").addEventListener("click", () => setAllOpen(entries, false))
+onFilterChange()

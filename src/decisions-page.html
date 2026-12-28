@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Instagram comment decisions</title>
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<h1>Instagram comment decisions</h1>
+<p class="summary-line" id="summary-line"></p>
+<div class="filters">
+  <span id="status-filters"></span>
+  <select id="post-filter"></select>
+  <input id="search" type="search" placeholder="Search comment, reason or ID">
+  <button class="plain" id="expand-all">Expand all</button>
+  <button class="plain" id="collapse-all">Collapse all</button>
+</div>
+<div id="decision-list"></div>
+<p class="empty" id="no-matches" hidden>No decisions match the filters.</p>
+<script type="application/json" id="decisions-data">{{DATA}}</script>
+<script>
+{{SCRIPT}}
+</script>
+</body>
+</html>

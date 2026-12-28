@@ -1,14 +1,17 @@
 import { getStore } from "@netlify/blobs"
-import { formatKyivDateText, parseDateText } from "./date-text.mts"
+import { formatKyivDateText } from "./date-text.mts"
+import { buildDecisionsPage, readDecisionsFromPage } from "./decisions-page.mts"
+import type { StoredDecision } from "./decisions-page.mts"
 
-const COMMENT_START_LENGTH = 40
-const KEY_PART_SEPARATOR = " - "
+const DECISIONS_BLOB_KEY = "decisions.html"
+const PAGE_CONTENT_TYPE = "text/html; charset=utf-8"
 const ALREADY_HIDDEN_NOTE = "The comment was already hidden when the bot checked it, so the bot did not change it."
 const HIDING_OFF_NOTE = "The comment was not hidden, because HIDE_COMMENTS is not set to true."
 
 export interface Decision {
   commentId: string
   postUrl: string
+  postCaption: string | null
   text: string
   isSpam: boolean
   hidden: boolean
@@ -29,60 +32,61 @@ function describeStatus(decision: Decision) {
   return decision.hidden ? "HIDDEN" : "KEPT"
 }
 
-function buildBlobKey(decision: Decision) {
-  const status = describeStatus(decision)
-  const quotedStart = decision.text.slice(0, COMMENT_START_LENGTH).replaceAll('"', '\\"')
-
-  return [
-    formatKyivDateText(decision.decidedAt),
-    decision.postUrl,
-    `${status}: "${quotedStart}"`,
-    decision.commentId,
-  ].join(KEY_PART_SEPARATOR)
-}
-
-function buildBlobContent(decision: Decision) {
+function describeNote(decision: Decision) {
   if (decision.wasAlreadyHidden) {
-    return `${decision.reason}\n\n${ALREADY_HIDDEN_NOTE}`
+    return ALREADY_HIDDEN_NOTE
   }
 
   if (decision.isSpam && !decision.hidden) {
-    return `${decision.reason}\n\n${HIDING_OFF_NOTE}`
+    return HIDING_OFF_NOTE
   }
 
-  return decision.reason
+  return null
 }
 
-function isMadeBefore(blobKey: string, resetDate: Date) {
-  const decidedAt = parseDateText(blobKey.split(KEY_PART_SEPARATOR)[0])
-
-  return decidedAt === null || decidedAt < resetDate
+function toStoredDecision(decision: Decision): StoredDecision {
+  return {
+    commentId: decision.commentId,
+    postUrl: decision.postUrl,
+    postCaption: decision.postCaption,
+    text: decision.text,
+    status: describeStatus(decision),
+    reason: decision.reason,
+    note: describeNote(decision),
+    decidedAt: decision.decidedAt.toISOString(),
+    decidedAtText: formatKyivDateText(decision.decidedAt),
+  }
 }
 
-export async function listDecisionKeys(resetDate: Date | null) {
-  const { blobs } = await openDecisionStore().list()
+export async function loadDecisions() {
+  const page = await openDecisionStore().get(DECISIONS_BLOB_KEY)
+
+  return page === null ? [] : readDecisionsFromPage(page)
+}
+
+export function listCheckedCommentIds(decisions: StoredDecision[], resetDate: Date | null) {
   const checkedCommentIds = new Set<string>()
-  const resetKeysByCommentId = new Map<string, string>()
 
-  for (const blob of blobs) {
-    const commentId = blob.key.split(KEY_PART_SEPARATOR).at(-1)!
-
-    if (resetDate && isMadeBefore(blob.key, resetDate)) {
-      resetKeysByCommentId.set(commentId, blob.key)
-    } else {
-      checkedCommentIds.add(commentId)
+  for (const decision of decisions) {
+    if (resetDate === null || new Date(decision.decidedAt) >= resetDate) {
+      checkedCommentIds.add(decision.commentId)
     }
   }
 
-  return { checkedCommentIds, resetKeysByCommentId }
+  return checkedCommentIds
 }
 
-export async function saveDecision(decision: Decision, resetKey?: string) {
-  const store = openDecisionStore()
-  const blobKey = buildBlobKey(decision)
-  await store.set(blobKey, buildBlobContent(decision))
+// Replaces the comment's earlier decision in the list (if any) and rewrites the whole page blob
+export async function recordDecision(decisions: StoredDecision[], decision: Decision) {
+  const storedDecision = toStoredDecision(decision)
+  const earlierIndex = decisions.findIndex((existing) => existing.commentId === decision.commentId)
 
-  if (resetKey && resetKey !== blobKey) {
-    await store.delete(resetKey)
+  if (earlierIndex === -1) {
+    decisions.push(storedDecision)
+  } else {
+    decisions[earlierIndex] = storedDecision
   }
+
+  const page = new Blob([await buildDecisionsPage(decisions)], { type: PAGE_CONTENT_TYPE })
+  await openDecisionStore().set(DECISIONS_BLOB_KEY, page)
 }

@@ -24,4 +24,8 @@ The doc must be readable by anyone with the link and contain two headings: `HIDE
 
 ## Stored decisions
 
-Each checked comment gets one blob in the Netlify Blobs store `comment-decisions`. The blob's name is `<post link> - <status>: "<first 40 characters of the comment>" - <comment ID>`, where the status is `HIDDEN` (hidden), `TO_HIDE` (spam left visible because `HIDE_COMMENTS` is not `true`) or `KEPT` (not spam). Quotes in the comment are escaped as `\"`. The blob's content is Claude's reason for the decision, as plain text.
+All decisions are kept in one blob, `decisions.html`, in the Netlify Blobs store `comment-decisions`. The bot rewrites it after each checked comment and never creates other blobs. Open it in the Netlify panel (Blobs → `comment-decisions`) to see a page with every decision: status filters, a post filter, a search box and collapsible entries with the date (Kyiv time), the full comment, Claude's reason, a note when nothing was changed, the post's text, the post link and the comment ID. The post filter shows the first 50 characters of each post's text with its link in brackets.
+
+The statuses are `HIDDEN` (hidden), `KEPT` (not spam), `WOULD_HIDE` (spam left visible, because `HIDE_COMMENTS` is not `true` or the comment was already hidden) and `WOULD_KEEP` (not spam, the comment was already hidden). The bot never unhides a comment.
+
+The page is built from [src/decisions-page.html](src/decisions-page.html), [src/decisions-page.css](src/decisions-page.css) and [src/decisions-page.js](src/decisions-page.js); the decisions themselves sit in the page as JSON, which the bot reads back on the next run.

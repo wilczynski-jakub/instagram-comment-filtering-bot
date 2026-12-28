@@ -1,6 +1,7 @@
 import type { Config } from "@netlify/functions"
 import { classifyWithClaude } from "../../src/classify-with-claude.mts"
-import { listDecisionKeys, saveDecision } from "../../src/decision-store.mts"
+import { listCheckedCommentIds, loadDecisions, recordDecision } from "../../src/decision-store.mts"
+import type { StoredDecision } from "../../src/decisions-page.mts"
 import { readRequiredSetting } from "../../src/environment.mts"
 import { hideComment, listComments, listRecentPosts } from "../../src/instagram-api.mts"
 import type { InstagramComment, InstagramPost } from "../../src/instagram-api.mts"
@@ -8,12 +9,10 @@ import { readResetDate } from "../../src/read-moderation-rules.mts"
 
 const TIME_BUDGET_MS = 18000
 
-type DecisionKeys = Awaited<ReturnType<typeof listDecisionKeys>>
-
 async function processComment(
   comment: InstagramComment,
-  postUrl: string,
-  resetKey: string | undefined,
+  post: InstagramPost,
+  decisions: StoredDecision[],
   accessToken: string,
   isHidingEnabled: boolean,
 ) {
@@ -25,21 +24,23 @@ async function processComment(
     await hideComment(comment.id, accessToken)
   }
 
-  await saveDecision({
+  await recordDecision(decisions, {
     commentId: comment.id,
-    postUrl,
+    postUrl: post.permalink,
+    postCaption: post.caption,
     text: comment.text,
     ...verdict,
     hidden: shouldHide,
     wasAlreadyHidden,
     decidedAt: new Date(),
-  }, resetKey)
+  })
   console.log(`Comment ${comment.id}: spam=${verdict.isSpam}, hidden=${shouldHide}, already hidden=${wasAlreadyHidden}`)
 }
 
 async function checkPost(
   post: InstagramPost,
-  decisionKeys: DecisionKeys,
+  decisions: StoredDecision[],
+  checkedCommentIds: Set<string>,
   accessToken: string,
   ownUsername: string,
   isHidingEnabled: boolean,
@@ -54,14 +55,12 @@ async function checkPost(
       return
     }
 
-    if (comment.username === ownUsername || decisionKeys.checkedCommentIds.has(comment.id)) {
+    if (comment.username === ownUsername || checkedCommentIds.has(comment.id)) {
       continue
     }
 
-    const resetKey = decisionKeys.resetKeysByCommentId.get(comment.id)
-
     try {
-      await processComment(comment, post.permalink, resetKey, accessToken, isHidingEnabled)
+      await processComment(comment, post, decisions, accessToken, isHidingEnabled)
     } catch (error) {
       console.error(`Comment ${comment.id} stays unchecked, retrying next run:`, error)
     }
@@ -75,11 +74,12 @@ export default async () => {
   const isHidingEnabled = Netlify.env.get("HIDE_COMMENTS") === "true"
   const deadline = Date.now() + TIME_BUDGET_MS
   const resetDate = await readResetDate()
-  const decisionKeys = await listDecisionKeys(resetDate)
+  const decisions = await loadDecisions()
+  const checkedCommentIds = listCheckedCommentIds(decisions, resetDate)
   console.log(`Hiding is ${isHidingEnabled ? "on" : "off (trial mode)"}, reset date: ${resetDate?.toISOString() ?? "none"}`)
 
   for (const post of await listRecentPosts(accountId, accessToken)) {
-    await checkPost(post, decisionKeys, accessToken, ownUsername, isHidingEnabled, deadline)
+    await checkPost(post, decisions, checkedCommentIds, accessToken, ownUsername, isHidingEnabled, deadline)
   }
 }
 
