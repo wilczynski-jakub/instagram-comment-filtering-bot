@@ -1,7 +1,9 @@
 import { getStore } from "@netlify/blobs"
+import { parseDateText } from "./date-text.mts"
 import { readRequiredSetting } from "./environment.mts"
 
 const REQUIRED_HEADINGS = ["HIDE", "KEEP"]
+const RESET_HEADING = "RESET"
 const MAX_RULES_LENGTH = 20000
 const REQUEST_TIMEOUT_MS = 5000
 const CACHE_LIFETIME_MS = 60000
@@ -39,6 +41,17 @@ async function downloadRulesOrUseBackup() {
 
     return backup
   }
+}
+
+export async function readResetDate() {
+  const rules = await readModerationRules()
+  const resetSectionStart = rules.indexOf(RESET_HEADING)
+
+  if (resetSectionStart === -1) {
+    return null
+  }
+
+  return parseDateText(rules.slice(resetSectionStart))
 }
 
 export async function readModerationRules() {
