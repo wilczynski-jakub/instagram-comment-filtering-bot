@@ -22,4 +22,6 @@ Claude is called through Netlify AI Gateway, so no Anthropic API key is needed.
 
 The doc must be readable by anyone with the link and contain two headings: `HIDE` (what to hide) and `KEEP` (what to keep). Make it view-only, since whoever edits it controls the bot.
 
-Comment texts, usernames and verdicts are stored in Netlify Blobs.
+## Stored decisions
+
+Each checked comment gets one blob in the Netlify Blobs store `comment-decisions`. The blob's name is `<post link> - <status>: "<first 40 characters of the comment>" - <comment ID>`, where the status is `HIDDEN` (hidden), `TO_HIDE` (spam left visible because `HIDE_COMMENTS` is not `true`) or `KEPT` (not spam). Quotes in the comment are escaped as `\"`. The blob's content is Claude's reason for the decision, as plain text.

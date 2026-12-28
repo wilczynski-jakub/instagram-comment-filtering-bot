@@ -1,13 +1,18 @@
 import type { Config } from "@netlify/functions"
 import { classifyWithClaude } from "../../src/classify-with-claude.mts"
-import { isAlreadyChecked, saveDecision } from "../../src/decision-store.mts"
+import { listCheckedCommentIds, saveDecision } from "../../src/decision-store.mts"
 import { readRequiredSetting } from "../../src/environment.mts"
-import { hideComment, listComments, listRecentPostIds } from "../../src/instagram-api.mts"
-import type { InstagramComment } from "../../src/instagram-api.mts"
+import { hideComment, listComments, listRecentPosts } from "../../src/instagram-api.mts"
+import type { InstagramComment, InstagramPost } from "../../src/instagram-api.mts"
 
 const TIME_BUDGET_MS = 18000
 
-async function processComment(comment: InstagramComment, accessToken: string, isHidingEnabled: boolean) {
+async function processComment(
+  comment: InstagramComment,
+  postUrl: string,
+  accessToken: string,
+  isHidingEnabled: boolean,
+) {
   const verdict = await classifyWithClaude(comment.text)
   const shouldHide = verdict.isSpam && isHidingEnabled
 
@@ -17,25 +22,24 @@ async function processComment(comment: InstagramComment, accessToken: string, is
 
   await saveDecision({
     commentId: comment.id,
+    postUrl,
     text: comment.text,
-    username: comment.username,
     ...verdict,
-    decidedBy: "claude",
     hidden: shouldHide,
-    decidedAt: new Date().toISOString(),
   })
   console.log(`Comment ${comment.id}: spam=${verdict.isSpam}, hidden=${shouldHide}`)
 }
 
 async function checkPost(
-  postId: string,
+  post: InstagramPost,
+  checkedCommentIds: Set<string>,
   accessToken: string,
   ownUsername: string,
   isHidingEnabled: boolean,
   deadline: number,
 ) {
-  const comments = await listComments(postId, accessToken)
-  console.log(`Post ${postId}: ${comments.length} comments visible to the API`)
+  const comments = await listComments(post.id, accessToken)
+  console.log(`Post ${post.id}: ${comments.length} comments visible to the API`)
 
   for (const comment of comments) {
     if (Date.now() > deadline) {
@@ -43,12 +47,12 @@ async function checkPost(
       return
     }
 
-    if (comment.username === ownUsername || comment.hidden || await isAlreadyChecked(comment.id)) {
+    if (comment.username === ownUsername || comment.hidden || checkedCommentIds.has(comment.id)) {
       continue
     }
 
     try {
-      await processComment(comment, accessToken, isHidingEnabled)
+      await processComment(comment, post.permalink, accessToken, isHidingEnabled)
     } catch (error) {
       console.error(`Comment ${comment.id} stays visible, retrying next run:`, error)
     }
@@ -61,10 +65,11 @@ export default async () => {
   const ownUsername = readRequiredSetting("INSTAGRAM_USERNAME")
   const isHidingEnabled = Netlify.env.get("HIDE_COMMENTS") === "true"
   const deadline = Date.now() + TIME_BUDGET_MS
+  const checkedCommentIds = await listCheckedCommentIds()
   console.log(`Hiding is ${isHidingEnabled ? "on" : "off (trial mode)"}`)
 
-  for (const postId of await listRecentPostIds(accountId, accessToken)) {
-    await checkPost(postId, accessToken, ownUsername, isHidingEnabled, deadline)
+  for (const post of await listRecentPosts(accountId, accessToken)) {
+    await checkPost(post, checkedCommentIds, accessToken, ownUsername, isHidingEnabled, deadline)
   }
 }
 

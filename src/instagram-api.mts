@@ -2,6 +2,11 @@ const GRAPH_API_URL = "https://graph.facebook.com/v27.0"
 const RECENT_POSTS_LIMIT = 10
 const COMMENTS_PER_POST_LIMIT = 50
 
+export interface InstagramPost {
+  id: string
+  permalink: string
+}
+
 export interface InstagramComment {
   id: string
   text: string
@@ -25,10 +30,10 @@ async function callGraphApi(path: string, accessToken: string, method = "GET") {
   return body
 }
 
-export async function listRecentPostIds(accountId: string, accessToken: string): Promise<string[]> {
-  const page = await callGraphApi(`${accountId}/media?fields=id&limit=${RECENT_POSTS_LIMIT}`, accessToken)
+export async function listRecentPosts(accountId: string, accessToken: string): Promise<InstagramPost[]> {
+  const page = await callGraphApi(`${accountId}/media?fields=id,permalink&limit=${RECENT_POSTS_LIMIT}`, accessToken)
 
-  return page.data.map((post: { id: string }) => post.id)
+  return page.data.map((post: InstagramPost) => ({ id: post.id, permalink: post.permalink.replace(/\/$/, "") }))
 }
 
 export async function listComments(postId: string, accessToken: string): Promise<InstagramComment[]> {
