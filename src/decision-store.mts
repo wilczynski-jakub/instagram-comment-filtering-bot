@@ -9,6 +9,7 @@ const ALREADY_HIDDEN_NOTE = "The comment was already hidden when the bot checked
 const HIDING_OFF_NOTE = "The comment was not hidden, because HIDE_COMMENTS is not set to true."
 
 export interface Decision {
+  platform: string
   commentId: string
   postUrl: string
   postCaption: string | null
@@ -46,6 +47,7 @@ function describeNote(decision: Decision) {
 
 function toStoredDecision(decision: Decision): StoredDecision {
   return {
+    platform: decision.platform,
     commentId: decision.commentId,
     postUrl: decision.postUrl,
     postCaption: decision.postCaption,

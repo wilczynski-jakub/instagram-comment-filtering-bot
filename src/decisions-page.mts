@@ -8,6 +8,7 @@ const SCRIPT_FILE = "decisions-page.js"
 const DATA_PATTERN = /<script type="application\/json" id="decisions-data">([\s\S]*?)<\/script>/
 
 export interface StoredDecision {
+  platform?: string
   commentId: string
   postUrl: string
   postCaption: string | null

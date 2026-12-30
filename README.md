@@ -1,6 +1,6 @@
 # Instagram Comment Filtering Bot
 
-A Netlify scheduled function that checks new Instagram comments every 5 minutes and uses Claude to hide spam, following rules kept in a Google Doc.
+A Netlify scheduled function that checks new Instagram and Facebook Page comments every 5 minutes and uses Claude to hide spam, following rules kept in a Google Doc.
 
 ## Setup
 
@@ -12,6 +12,8 @@ A Netlify scheduled function that checks new Instagram comments every 5 minutes 
 | `INSTAGRAM_ACCESS_TOKEN` | Instagram Graph API token |
 | `INSTAGRAM_ACCOUNT_ID` | ID of the Instagram account to moderate |
 | `INSTAGRAM_USERNAME` | Its username, so the bot skips your own comments |
+| `FACEBOOK_PAGE_ID` | Optional: ID of the Facebook Page to moderate; without the two `FACEBOOK_` variables Facebook is skipped |
+| `FACEBOOK_PAGE_ACCESS_TOKEN` | Optional: Page access token with `pages_show_list`, `pages_read_engagement`, `pages_read_user_content` and `pages_manage_engagement` |
 | `RULES_DOCUMENT_URL` | Google Doc export link, e.g. `https://docs.google.com/document/d/<id>/export?format=txt` |
 | `PROFILE_DESCRIPTION` | Optional: what the profile is about, e.g. `an Instagram profile about travel` |
 | `HIDE_COMMENTS` | `true` hides comments that break the rules; anything else only logs the verdicts (trial mode) |

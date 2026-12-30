@@ -1,4 +1,7 @@
-const GRAPH_API_URL = "https://graph.facebook.com/v27.0"
+import type { Platform } from "./check-comments.mts"
+import { readRequiredSetting } from "./environment.mts"
+import { callGraphApi } from "./graph-api.mts"
+
 const RECENT_POSTS_LIMIT = 10
 const COMMENTS_PER_POST_LIMIT = 50
 
@@ -15,20 +18,6 @@ export interface InstagramComment {
   timestamp: string
   hidden?: boolean
   replies?: { data: InstagramComment[] }
-}
-
-async function callGraphApi(path: string, accessToken: string, method = "GET") {
-  const response = await fetch(`${GRAPH_API_URL}/${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
-  const body = await response.json()
-
-  if (!response.ok) {
-    throw new Error(`Graph API ${method} failed (${response.status}): ${body.error?.message}`)
-  }
-
-  return body
 }
 
 export async function listRecentPosts(accountId: string, accessToken: string): Promise<InstagramPost[]> {
@@ -53,5 +42,25 @@ export async function listComments(postId: string, accessToken: string): Promise
 }
 
 export async function hideComment(commentId: string, accessToken: string) {
-  await callGraphApi(`${commentId}?hide=true`, accessToken, "POST")
+  await callGraphApi(`${commentId}?hide=true`, accessToken, { method: "POST" })
+}
+
+export function createInstagramPlatform(): Platform {
+  const accessToken = readRequiredSetting("INSTAGRAM_ACCESS_TOKEN")
+  const accountId = readRequiredSetting("INSTAGRAM_ACCOUNT_ID")
+
+  return {
+    name: "Instagram",
+    ownAuthorId: readRequiredSetting("INSTAGRAM_USERNAME"),
+    listRecentPosts: () => listRecentPosts(accountId, accessToken),
+    listComments: async postId => {
+      const comments = await listComments(postId, accessToken)
+
+      return comments.map(comment => ({
+        ...comment,
+        authorId: comment.username,
+      }))
+    },
+    hideComment: commentId => hideComment(commentId, accessToken),
+  }
 }

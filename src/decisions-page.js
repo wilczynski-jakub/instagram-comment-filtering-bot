@@ -52,6 +52,9 @@ function buildDecisionElement(decision) {
   element.dataset.status = decision.status
 
   summary.append(createElement("span", "badge", decision.status))
+  // Decisions saved before Facebook support have no platform
+  const platform = decision.platform ?? "Instagram"
+  summary.append(createElement("span", "platform", platform))
   summary.append(createElement("span", "when", decision.decidedAtText))
   summary.append(createElement("span", "comment-start", decision.text))
 
