@@ -1,3 +1,7 @@
 node_modules/
 .netlify/
 .env
+public/site-info.json
+/output
+/stderr
+/.gitignore

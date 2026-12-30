@@ -53,6 +53,10 @@ a {
   font-size: 13px;
 }
 
+.summary-line time {
+  color: var(--heading);
+}
+
 .filters {
   position: sticky;
   top: 0;

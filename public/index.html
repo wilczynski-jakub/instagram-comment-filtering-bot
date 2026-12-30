@@ -1,10 +1,68 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1020">
+    <meta name="description" content="Instagram Comment Filtering Bot — automatyczna moderacja komentarzy.">
     <title>Instagram Comment Filtering Bot</title>
+    <link rel="stylesheet" href="/index.css">
+    <script src="/index.js" defer></script>
   </head>
   <body>
-    <p>The filter runs in the background. There is nothing to see here.</p>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">
+          <span class="brand-mark" aria-hidden="true">
+            <img class="brand-icon" src="/images/moderation.svg" alt="">
+          </span>
+          <span>Instagram Comment<br>Filtering Bot</span>
+        </a>
+        <div class="top-note"><span class="status-dot" aria-hidden="true"></span>Automatyczna moderacja</div>
+      </header>
+
+      <section class="hero" aria-labelledby="page-title">
+        <p class="eyebrow">Instagram · Facebook · Netlify</p>
+        <h1 id="page-title">Spam znika.<br><span>Moderacja działa w tle.</span></h1>
+        <p class="intro">Bot sprawdza nowe komentarze w tle i pomaga ukrywać spam zgodnie z ustalonymi regułami. Bez ręcznego przeglądania każdego wpisu.</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot/releases/latest/download/netlify-site.zip">
+            <img class="button-icon" src="/images/download-zip.svg" alt="">
+            ZIP do wdrożenia na Netlify
+          </a>
+          <a class="button button-secondary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">
+            Repozytorium GitHub
+            <img class="button-icon" src="/images/external-link.svg" alt="">
+          </a>
+        </div>
+      </section>
+
+      <div class="section-grid">
+        <section class="card" aria-labelledby="update-heading">
+          <h2 id="update-heading">Wersja projektu</h2>
+          <p class="update-label">Data utworzenia ZIP-a</p>
+          <time class="update-date" id="zip-created" aria-live="polite">Pobieranie daty…</time>
+          <p class="update-label">Data najnowszego commitu na GitHubie</p>
+          <time class="update-date" id="latest-commit" aria-live="polite">Pobieranie daty…</time>
+          <p class="update-label update-refresh">
+            <a class="inline-link" href="/" id="refresh-page">Odświeżenie strony</a> ponownie wczytuje daty.
+          </p>
+          <p class="update-label" id="date-error" hidden>Daty są niedostępne. Należy użyć ZIP-a pobranego z najnowszego wydania GitHuba.</p>
+        </section>
+
+        <section class="card" aria-labelledby="deploy-heading">
+          <h2 id="deploy-heading">Jak zaktualizować projekt?</h2>
+          <ol class="steps">
+            <li><span class="step-number">1</span><span><a id="netlify-dashboard" href="#" hidden>Panel wdrożeń Netlify</a><span id="dashboard-loading">Ładowanie linku do panelu Netlify…</span>.</span></li>
+            <li><span class="step-number">2</span><span>W kafelku <strong>“Drop files to deploy”</strong> dostępna jest opcja <strong>“Choose a file”</strong> do wskazania pliku <code>netlify-site.zip</code>. Po rozpoczęciu przesyłania strona powinna pozostać otwarta przez około 2 minuty, do zakończenia wdrożenia.</span></li>
+            <li><span class="step-number">3</span><span>Po zakończeniu wdrożenia <a class="inline-link" href="/" id="refresh-page-again">odświeżenie strony</a> pokaże datę utworzenia ZIP-a.</span></li>
+          </ol>
+          <p class="warning"><strong>Uwaga:</strong> data na stronie to czas utworzenia ZIP-a, nie czas zakończenia uploadu. ZIP strony zawiera pliki statyczne i nie wdraża funkcji Netlify obsługujących bota.</p>
+          <p class="blob-instructions">Podgląd decyzji bota: w <a id="blobs-dashboard" href="#" hidden>Netlify Blobs</a><span id="blobs-dashboard-loading">panelu Blobs w Netlify</span> znajduje się store <code>comment-decisions</code>. Ikona pobierania <img class="download-hint-icon" src="/images/download.svg" alt=""> przy pliku <code>COMMENTS_DECISIONS.html</code> służy do jego pobrania i otwarcia.</p>
+        </section>
+      </div>
+
+      <footer>Filtr działa w tle — ta strona pokazuje wersję projektu i linki do pobrania.</footer>
+    </main>
   </body>
 </html>

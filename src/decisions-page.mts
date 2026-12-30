@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { formatKyivDateText } from "./date-text.mts"
+import type { ModerationRuleSections } from "./read-moderation-rules.mts"
 
 const PAGE_ASSETS_DIRECTORY = "src"
 const TEMPLATE_FILE = "decisions-page.html"
@@ -16,6 +18,7 @@ export interface StoredDecision {
   status: string
   reason: string
   note: string | null
+  moderationRules?: ModerationRuleSections
   decidedAt: string
   decidedAtText: string
 }
@@ -30,7 +33,7 @@ function readPageAsset(fileName: string) {
   return readFile(join(process.cwd(), PAGE_ASSETS_DIRECTORY, fileName), "utf-8")
 }
 
-export async function buildDecisionsPage(decisions: StoredDecision[]) {
+export async function buildDecisionsPage(decisions: StoredDecision[], lastRunAt: Date) {
   const [template, style, script] = await Promise.all([
     readPageAsset(TEMPLATE_FILE),
     readPageAsset(STYLE_FILE),
@@ -41,5 +44,7 @@ export async function buildDecisionsPage(decisions: StoredDecision[]) {
   return template
     .replace("{{STYLE}}", () => style)
     .replace("{{SCRIPT}}", () => script)
+    .replace("{{LAST_RUN_AT}}", () => lastRunAt.toISOString())
+    .replace("{{LAST_RUN_TEXT}}", () => formatKyivDateText(lastRunAt))
     .replace("{{DATA}}", () => dataJson)
 }

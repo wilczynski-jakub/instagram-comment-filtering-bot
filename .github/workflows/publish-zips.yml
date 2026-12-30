@@ -1,0 +1,36 @@
+name: Publish ZIP downloads
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create dated ZIP packages
+        env:
+          NETLIFY_SITE_NAME: ${{ secrets.NETLIFY_SITE_NAME }}
+        run: |
+          node scripts/generate-site-info.mjs
+          mkdir -p "$RUNNER_TEMP/release"
+          (cd public && zip -qr "$RUNNER_TEMP/release/netlify-site.zip" .)
+
+      - name: Publish ZIP release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: zip-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            "$RUNNER_TEMP/release/netlify-site.zip#Netlify site ZIP" \
+            --target "$GITHUB_SHA" \
+            --title "ZIP packages $GITHUB_RUN_NUMBER" \
+            --notes "Automatically generated from commit $GITHUB_SHA." \
+            --latest

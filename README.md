@@ -20,13 +20,27 @@ A Netlify scheduled function that checks new Instagram and Facebook Page comment
 
 Claude is called through Netlify AI Gateway, so no Anthropic API key is needed.
 
+## Public landing page
+
+The `publish-zips` GitHub Actions workflow creates a public `netlify-site.zip` asset on every push to `main`. It contains the static landing page and `site-info.json`, with the ZIP creation time.
+
+The ZIP is downloadable from the latest GitHub Release without a GitHub account. The optional `NETLIFY_SITE_NAME` Actions secret enables the Netlify dashboard link without putting the site name in source files. The full source remains available in the GitHub repository.
+
+The landing page fetches the latest commit date directly from GitHub whenever it loads.
+
+`netlify-site.zip` contains only static files, not the scheduled Netlify Functions that run the bot. Uploading it to the same Netlify site can interrupt the bot.
+
 ## Rules document
 
 The doc must be readable by anyone with the link and contain two headings: `HIDE` (what to hide) and `KEEP` (what to keep). Make it view-only, since whoever edits it controls the bot.
 
+The bot no longer stores a persistent backup of the rules. If the document cannot be fetched, that run fails instead of using stale rules. Any existing `last-working-rules` blob is no longer used and can be deleted from Netlify Blobs.
+
 ## Stored decisions
 
-All decisions are kept in one blob, `decisions.html`, in the Netlify Blobs store `comment-decisions`. The bot rewrites it after each checked comment and never creates other blobs. Open it in the Netlify panel (Blobs → `comment-decisions`) to see a page with every decision: status filters, a post filter, a search box and collapsible entries with the date (Kyiv time), the full comment, Claude's reason, a note when nothing was changed, the post's text, the post link and the comment ID. The post filter shows the first 50 characters of each post's text with its link in brackets.
+All decisions are kept in `COMMENTS_DECISIONS.html` in the Netlify Blobs store `comment-decisions`. The old `decisions.html` key is migrated automatically on the next run. The page header shows the last bot run. Each new decision entry includes the `HIDE` and `KEEP` rule sections used to classify it, but not the rest of the rules document. Older entries may not have these sections.
+
+Open Netlify Blobs → `comment-decisions`; next to `COMMENTS_DECISIONS.html`, click the download icon to download and open the HTML report. The page has status filters, a post filter, a search box and collapsible entries with the date (Kyiv time), the full comment, Claude's reason, the rules used, a note when nothing was changed, the post's text, the post link and the comment ID. The post filter shows the first 50 characters of each post's text with its link in brackets.
 
 The statuses are `HIDDEN` (hidden), `KEPT` (not spam), `WOULD_HIDE` (spam left visible, because `HIDE_COMMENTS` is not `true` or the comment was already hidden) and `WOULD_KEEP` (not spam, the comment was already hidden). The bot never unhides a comment.
 

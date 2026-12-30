@@ -1,6 +1,7 @@
 import { classifyWithClaude } from "./classify-with-claude.mts"
-import { recordDecision } from "./decision-store.mts"
+import { recordBotRun, recordDecision } from "./decision-store.mts"
 import type { StoredDecision } from "./decisions-page.mts"
+import { readModerationRuleSections } from "./read-moderation-rules.mts"
 
 export interface Post {
   id: string
@@ -28,10 +29,12 @@ export interface CheckContext {
   checkedCommentIds: Set<string>
   isHidingEnabled: boolean
   deadline: number
+  lastRunAt: Date
 }
 
 async function processComment(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
-  const verdict = await classifyWithClaude(comment.text)
+  const moderationRules = await readModerationRuleSections()
+  const verdict = await classifyWithClaude(comment.text, moderationRules)
   const wasAlreadyHidden = comment.hidden === true
   const shouldHide = verdict.isSpam && context.isHidingEnabled && !wasAlreadyHidden
 
@@ -46,10 +49,11 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
     postCaption: post.caption,
     text: comment.text,
     ...verdict,
+    moderationRules,
     hidden: shouldHide,
     wasAlreadyHidden,
     decidedAt: new Date(),
-  })
+  }, context.lastRunAt)
   console.log(`${platform.name} comment ${comment.id}: spam=${verdict.isSpam}, hidden=${shouldHide}, already hidden=${wasAlreadyHidden}`)
 }
 

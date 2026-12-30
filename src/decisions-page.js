@@ -61,6 +61,11 @@ function buildDecisionElement(decision) {
   addSection(details, "Comment", createElement("p", "", decision.text))
   addSection(details, "Reason", createElement("p", "", decision.reason))
 
+  if (decision.moderationRules) {
+    addSection(details, "Rules used — HIDE", createElement("p", "", decision.moderationRules.hide))
+    addSection(details, "Rules used — KEEP", createElement("p", "", decision.moderationRules.keep))
+  }
+
   if (decision.note) {
     addSection(details, "Note", createElement("p", "note", decision.note))
   }
@@ -116,7 +121,13 @@ function fillPostFilter(select, decisions) {
 }
 
 function matchesFilters(decision, activeStatuses, postUrl, searchText) {
-  const searchedText = [decision.text, decision.reason, decision.commentId].join(" ").toLowerCase()
+  const searchedText = [
+    decision.text,
+    decision.reason,
+    decision.commentId,
+    decision.moderationRules?.hide,
+    decision.moderationRules?.keep,
+  ].join(" ").toLowerCase()
 
   return activeStatuses.has(decision.status)
     && (postUrl === "" || decision.postUrl === postUrl)

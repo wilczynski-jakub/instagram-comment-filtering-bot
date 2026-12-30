@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions"
 import { checkPlatform } from "../../src/check-comments.mts"
 import type { CheckContext, Platform } from "../../src/check-comments.mts"
-import { listCheckedCommentIds, loadDecisions } from "../../src/decision-store.mts"
+import { listCheckedCommentIds, loadDecisions, recordBotRun } from "../../src/decision-store.mts"
 import { createFacebookPlatform } from "../../src/facebook-api.mts"
 import { createInstagramPlatform } from "../../src/instagram-api.mts"
 import { readResetDate } from "../../src/read-moderation-rules.mts"
@@ -31,12 +31,14 @@ async function checkPlatformSafely(
 export default async () => {
   const isHidingEnabled = Netlify.env.get("HIDE_COMMENTS") === "true"
   const deadline = Date.now() + TIME_BUDGET_MS
-  const resetDate = await readResetDate()
+  const lastRunAt = new Date()
   const decisions = await loadDecisions()
+  await recordBotRun(decisions, lastRunAt)
+  const resetDate = await readResetDate()
   const checkedCommentIds = listCheckedCommentIds(decisions, resetDate)
   console.log(`Hiding is ${isHidingEnabled ? "on" : "off (trial mode)"}, reset date: ${resetDate?.toISOString() ?? "none"}`)
 
-  const context ={ decisions, checkedCommentIds, isHidingEnabled, deadline }
+  const context = { decisions, checkedCommentIds, isHidingEnabled, deadline, lastRunAt }
 
   await checkPlatformSafely("Instagram", createInstagramPlatform, context)
   await checkPlatformSafely("Facebook", createFacebookPlatform, context)
