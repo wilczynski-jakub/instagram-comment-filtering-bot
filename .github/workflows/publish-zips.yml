@@ -21,7 +21,7 @@ jobs:
         run: |
           node scripts/generate-site-info.mjs
           mkdir -p "$RUNNER_TEMP/release"
-          git ls-files -z | xargs -0 zip -q "$RUNNER_TEMP/release/netlify-site.zip"
+          git ls-files -z -- . ':(exclude).github/**' | xargs -0 zip -q "$RUNNER_TEMP/release/netlify-site.zip"
           zip -q "$RUNNER_TEMP/release/netlify-site.zip" public/site-info.json
 
       - name: Publish ZIP release
