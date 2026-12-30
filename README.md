@@ -22,13 +22,11 @@ Claude is called through Netlify AI Gateway, so no Anthropic API key is needed.
 
 ## Public landing page
 
-The `publish-zips` GitHub Actions workflow creates a public `netlify-site.zip` asset on every push to `main`. It contains the static landing page and `site-info.json`, with the ZIP creation time.
+The `publish-zips` GitHub Actions workflow creates a `netlify-site.zip` asset on every push to `main`. The ZIP contains the full repository, including the Netlify configuration and scheduled bot functions, plus `site-info.json` with the ZIP creation time. Git metadata and installed `node_modules` are excluded.
 
 The ZIP is downloadable from the latest GitHub Release without a GitHub account. The optional `NETLIFY_SITE_NAME` Actions secret enables the Netlify dashboard link without putting the site name in source files. The full source remains available in the GitHub repository.
 
 The landing page fetches the latest commit date directly from GitHub whenever it loads.
-
-`netlify-site.zip` contains only static files, not the scheduled Netlify Functions that run the bot. Uploading it to the same Netlify site can interrupt the bot.
 
 ## Rules document
 

@@ -28,7 +28,7 @@
         <div class="actions">
           <a class="button button-primary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot/releases/latest/download/netlify-site.zip">
             <img class="button-icon" src="/images/download-zip.svg" alt="">
-            ZIP do wdrożenia na Netlify
+            ZIP projektu do wgrania na Netlify
           </a>
           <a class="button button-secondary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">
             Repozytorium GitHub
@@ -42,22 +42,24 @@
           <h2 id="update-heading">Wersja projektu</h2>
           <p class="update-label">Data utworzenia ZIP-a</p>
           <time class="update-date" id="zip-created" aria-live="polite">Pobieranie daty…</time>
-          <p class="update-label">Data najnowszego commitu na GitHubie</p>
+          <p class="update-label">Data ostatniej aktualizacji projektu na Netlify</p>
+          <time class="update-date" id="latest-commit" aria-live="polite">Pobieranie daty…</time>
+          <p class="update-label">Data najnowszej aktualizacji kodu na GitHubie</p>
           <time class="update-date" id="latest-commit" aria-live="polite">Pobieranie daty…</time>
           <p class="update-label update-refresh">
             <a class="inline-link" href="/" id="refresh-page">Odświeżenie strony</a> ponownie wczytuje daty.
           </p>
-          <p class="update-label" id="date-error" hidden>Daty są niedostępne. Należy użyć ZIP-a pobranego z najnowszego wydania GitHuba.</p>
+          <p class="update-label" id="date-error" hidden>Daty są chwilowo niedostępne.</p>
         </section>
 
         <section class="card" aria-labelledby="deploy-heading">
           <h2 id="deploy-heading">Jak zaktualizować projekt?</h2>
           <ol class="steps">
             <li><span class="step-number">1</span><span><a id="netlify-dashboard" href="#" hidden>Panel wdrożeń Netlify</a><span id="dashboard-loading">Ładowanie linku do panelu Netlify…</span>.</span></li>
-            <li><span class="step-number">2</span><span>W kafelku <strong>“Drop files to deploy”</strong> dostępna jest opcja <strong>“Choose a file”</strong> do wskazania pliku <code>netlify-site.zip</code>. Po rozpoczęciu przesyłania strona powinna pozostać otwarta przez około 2 minuty, do zakończenia wdrożenia.</span></li>
-            <li><span class="step-number">3</span><span>Po zakończeniu wdrożenia <a class="inline-link" href="/" id="refresh-page-again">odświeżenie strony</a> pokaże datę utworzenia ZIP-a.</span></li>
+            <li><span class="step-number">2</span><span>W kafelku <strong>“Drop files to deploy”</strong> dostępna jest opcja <strong>“Choose a file”</strong> do wybrania pliku <code>netlify-site.zip</code>. Po rozpoczęciu przesyłania strona powinna pozostać otwarta przez około 2 minuty, do zakończenia wdrożenia.</span></li>
+            <li><span class="step-number">3</span><span>Po zakończeniu wdrożenia odświeżenie strony pokaże datę utworzenia ZIP-a.</span></li>
           </ol>
-          <p class="warning"><strong>Uwaga:</strong> data na stronie to czas utworzenia ZIP-a, nie czas zakończenia uploadu. ZIP strony zawiera pliki statyczne i nie wdraża funkcji Netlify obsługujących bota.</p>
+          <p class="warning"><strong>Uwaga:</strong> data na stronie to czas utworzenia ZIP-a, nie czas zakończenia wdrożenia.</p>
           <p class="blob-instructions">Podgląd decyzji bota: w <a id="blobs-dashboard" href="#" hidden>Netlify Blobs</a><span id="blobs-dashboard-loading">panelu Blobs w Netlify</span> znajduje się store <code>comment-decisions</code>. Ikona pobierania <img class="download-hint-icon" src="/images/download.svg" alt=""> przy pliku <code>COMMENTS_DECISIONS.html</code> służy do jego pobrania i otwarcia.</p>
         </section>
       </div>
