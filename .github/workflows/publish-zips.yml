@@ -16,8 +16,6 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Create complete project ZIP
-        env:
-          NETLIFY_SITE_NAME: ${{ secrets.NETLIFY_SITE_NAME }}
         run: |
           node scripts/generate-site-info.mjs
           mkdir -p "$RUNNER_TEMP/release"

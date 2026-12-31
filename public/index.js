@@ -56,19 +56,9 @@ async function fetchJson(url) {
   return response.json()
 }
 
-function linkNetlifyDashboard(siteName) {
-  const dashboardUrl = `https://app.netlify.com/sites/${encodeURIComponent(siteName)}/deploys`
-  document.getElementById("netlify-dashboard").href = dashboardUrl
-}
-
 async function loadSiteInfo() {
   try {
     const siteInfo = await fetchJson("/site-info.json")
-
-    if (siteInfo.siteName) {
-      linkNetlifyDashboard(siteInfo.siteName)
-    }
-
     displayDate(zipDate, siteInfo.zipCreatedAt)
   } catch (error) {
     console.error("Could not load site info:", error)
