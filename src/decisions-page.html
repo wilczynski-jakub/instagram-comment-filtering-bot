@@ -9,10 +9,15 @@
 </head>
 <body>
 <h1>Comment decisions</h1>
-<p class="summary-line">Last bot run: <time datetime="{{LAST_RUN_AT}}">{{LAST_RUN_TEXT}}</time></p>
+<p class="summary-line">Last bot run: <time datetime="{{LAST_RUN_AT}}">{{LAST_RUN_TEXT}}</time> · <a href="/" target="_top">Refresh page</a></p>
 <p class="summary-line" id="summary-line"></p>
 <div class="filters">
   <span id="status-filters"></span>
+  <select id="platform-filter">
+    <option value="">All platforms</option>
+    <option>Instagram</option>
+    <option>Facebook</option>
+  </select>
   <select id="post-filter"></select>
   <input id="search" type="search" placeholder="Search comment, reason or ID">
   <button class="plain" id="expand-all">Expand all</button>

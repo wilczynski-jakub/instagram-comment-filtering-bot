@@ -4,67 +4,56 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1020">
-    <meta name="description" content="Instagram Comment Filtering Bot — automatyczna moderacja komentarzy.">
-    <title>Instagram Comment Filtering Bot</title>
+    <meta name="description" content="Bot moderujący komentarze: wersja projektu, aktualizacja i decyzje bota.">
+    <title>Bot moderujący komentarze</title>
     <link rel="stylesheet" href="/index.css">
     <script src="/index.js" defer></script>
   </head>
   <body>
     <main class="shell">
-      <header class="topbar">
-        <a class="brand" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">
-          <span class="brand-mark" aria-hidden="true">
-            <img class="brand-icon" src="/images/moderation.svg" alt="">
-          </span>
-          <span>Instagram Comment<br>Filtering Bot</span>
-        </a>
-        <div class="top-note"><span class="status-dot" aria-hidden="true"></span>Automatyczna moderacja</div>
-      </header>
+      <h1>Bot moderujący komentarze</h1>
 
-      <section class="hero" aria-labelledby="page-title">
-        <p class="eyebrow">Instagram · Facebook · Netlify</p>
-        <h1 id="page-title">Spam znika.<br><span>Moderacja działa w tle.</span></h1>
-        <p class="intro">Bot sprawdza nowe komentarze w tle i pomaga ukrywać spam zgodnie z ustalonymi regułami. Bez ręcznego przeglądania każdego wpisu.</p>
-        <div class="actions">
-          <a class="button button-primary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot/releases/latest/download/netlify-site.zip">
-            <img class="button-icon" src="/images/download-zip.svg" alt="">
-            ZIP projektu do wgrania na Netlify
-          </a>
-          <a class="button button-secondary" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">
-            Repozytorium GitHub
-            <img class="button-icon" src="/images/external-link.svg" alt="">
-          </a>
+      <section class="version">
+        <h2>Wersja projektu</h2>
+        <div class="dates" id="dates">
+          <div>
+            <p class="date-row"><span>Data utworzenia ostatniego ZIP-a z plikami do wgrania na Netlify:</span><time id="zip-date" aria-live="polite">Pobieranie daty…</time></p>
+            <p class="date-row"><span>Data najnowszej aktualizacji kodu na GitHubie:</span><time id="commit-date" aria-live="polite">Pobieranie daty…</time></p>
+          </div>
+          <div class="status-column" id="dates-status" hidden>
+            <span class="status-icon" tabindex="0" aria-describedby="dates-help">
+              <img class="icon-ok" src="/images/status-ok.svg" width="28" height="28" alt="ZIP jest aktualny">
+              <img class="icon-warning" src="/images/status-warning.svg" width="33" height="28" alt="ZIP jest nieaktualny">
+            </span>
+            <div class="help" id="dates-help" role="tooltip">
+              <div>
+                <p class="help-ok">ZIP jest aktualny. Ostrzeżenie pojawi się, gdy kod na GitHubie będzie nowszy niż ZIP.</p>
+                <p class="help-warning">ZIP jest nieaktualny: po utworzeniu ZIP-a zmienił się kod na GitHubie.</p>
+              </div>
+            </div>
+          </div>
         </div>
+        <p><a class="inline-link" href="">Odświeżenie strony</a> ponownie wczytuje daty.</p>
       </section>
 
-      <div class="section-grid">
-        <section class="card" aria-labelledby="update-heading">
-          <h2 id="update-heading">Wersja projektu</h2>
-          <p class="update-label">Data utworzenia ZIP-a</p>
-          <time class="update-date" id="zip-created" aria-live="polite">Pobieranie daty…</time>
-          <p class="update-label">Data ostatniej aktualizacji projektu na Netlify</p>
-          <time class="update-date" id="latest-commit" aria-live="polite">Pobieranie daty…</time>
-          <p class="update-label">Data najnowszej aktualizacji kodu na GitHubie</p>
-          <time class="update-date" id="latest-commit" aria-live="polite">Pobieranie daty…</time>
-          <p class="update-label update-refresh">
-            <a class="inline-link" href="/" id="refresh-page">Odświeżenie strony</a> ponownie wczytuje daty.
-          </p>
-          <p class="update-label" id="date-error" hidden>Daty są chwilowo niedostępne.</p>
-        </section>
+      <section class="card">
+        <h2>Jak zaktualizować projekt?</h2>
+        <div class="actions">
+          <a class="button" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot/releases/latest/download/netlify-site.zip"><img class="button-icon" src="/images/download-zip.svg" alt="">ZIP projektu do wgrania na Netlify</a>
+          <span class="bracket" aria-hidden="true">(</span>
+          <span class="code-note">Kod z GitHuba można zobaczyć tutaj:<br><a class="inline-link" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot">github.com/wilczynski-jakub/<br>instagram-comment-filtering-bot</a></span>
+          <span class="bracket" aria-hidden="true">)</span>
+        </div>
+        <ol class="steps">
+          <li><span class="step-number">1</span><span>Otworzyć <a class="inline-link" id="netlify-dashboard">panel “deployów” Netlify</a>.</span></li>
+          <li><span class="step-number">2</span><span>W kafelku <strong>“Drop files to deploy”</strong> dostępna jest opcja <strong>“Choose a file”</strong> do wybrania pliku <code>netlify-site.zip</code>. Po rozpoczęciu przesyłania strona powinna pozostać otwarta przez około <strong>2 minuty</strong>, aż skończy się “deploy”.</span></li>
+          <li><span class="step-number">3</span><span>Gdy skończy się “deploy”, <a class="inline-link" href="">odświeżenie strony</a> pokaże nową datę utworzenia ZIP-a.<span class="step-note">Uwaga: data na stronie to czas utworzenia ZIP-a, nie czas zakończenia “deployu”.</span></span></li>
+        </ol>
+      </section>
 
-        <section class="card" aria-labelledby="deploy-heading">
-          <h2 id="deploy-heading">Jak zaktualizować projekt?</h2>
-          <ol class="steps">
-            <li><span class="step-number">1</span><span><a id="netlify-dashboard" href="#" hidden>Panel wdrożeń Netlify</a><span id="dashboard-loading">Ładowanie linku do panelu Netlify…</span>.</span></li>
-            <li><span class="step-number">2</span><span>W kafelku <strong>“Drop files to deploy”</strong> dostępna jest opcja <strong>“Choose a file”</strong> do wybrania pliku <code>netlify-site.zip</code>. Po rozpoczęciu przesyłania strona powinna pozostać otwarta przez około 2 minuty, do zakończenia wdrożenia.</span></li>
-            <li><span class="step-number">3</span><span>Po zakończeniu wdrożenia odświeżenie strony pokaże datę utworzenia ZIP-a.</span></li>
-          </ol>
-          <p class="warning"><strong>Uwaga:</strong> data na stronie to czas utworzenia ZIP-a, nie czas zakończenia wdrożenia.</p>
-          <p class="blob-instructions">Podgląd decyzji bota: w <a id="blobs-dashboard" href="#" hidden>Netlify Blobs</a><span id="blobs-dashboard-loading">panelu Blobs w Netlify</span> znajduje się store <code>comment-decisions</code>. Ikona pobierania <img class="download-hint-icon" src="/images/download.svg" alt=""> przy pliku <code>COMMENTS_DECISIONS.html</code> służy do jego pobrania i otwarcia.</p>
-        </section>
-      </div>
-
-      <footer>Filtr działa w tle — ta strona pokazuje wersję projektu i linki do pobrania.</footer>
+      <section class="decisions">
+        <iframe title="Decyzje bota" src="/comment-decisions" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
+      </section>
     </main>
   </body>
 </html>

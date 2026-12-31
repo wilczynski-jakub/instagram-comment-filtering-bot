@@ -80,6 +80,10 @@ export async function loadDecisions() {
   return page === null ? [] : readDecisionsFromPage(page)
 }
 
+export function loadDecisionsPage() {
+  return openDecisionStore().get(DECISIONS_BLOB_KEY)
+}
+
 async function writeDecisionsPage(decisions: StoredDecision[], lastRunAt: Date) {
   const page = new Blob([await buildDecisionsPage(decisions, lastRunAt)], { type: PAGE_CONTENT_TYPE })
   await openDecisionStore().set(DECISIONS_BLOB_KEY, page)

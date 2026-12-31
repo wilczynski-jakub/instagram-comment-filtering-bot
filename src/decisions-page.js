@@ -45,6 +45,11 @@ function describePostForFilter(postUrl, postCaption) {
   return (isCut ? captionStart + CUT_MARK : captionStart) + " (" + shortUrl + ")"
 }
 
+// Decisions saved before Facebook support have no platform
+function getPlatform(decision) {
+  return decision.platform ?? "Instagram"
+}
+
 function buildDecisionElement(decision) {
   const element = createElement("details", "decision")
   const summary = createElement("summary")
@@ -52,9 +57,7 @@ function buildDecisionElement(decision) {
   element.dataset.status = decision.status
 
   summary.append(createElement("span", "badge", decision.status))
-  // Decisions saved before Facebook support have no platform
-  const platform = decision.platform ?? "Instagram"
-  summary.append(createElement("span", "platform", platform))
+  summary.append(createElement("span", "platform", getPlatform(decision)))
   summary.append(createElement("span", "when", decision.decidedAtText))
   summary.append(createElement("span", "comment-start", decision.text))
 
@@ -120,7 +123,7 @@ function fillPostFilter(select, decisions) {
   }
 }
 
-function matchesFilters(decision, activeStatuses, postUrl, searchText) {
+function matchesFilters(decision, activeStatuses, platform, postUrl, searchText) {
   const searchedText = [
     decision.text,
     decision.reason,
@@ -130,17 +133,19 @@ function matchesFilters(decision, activeStatuses, postUrl, searchText) {
   ].join(" ").toLowerCase()
 
   return activeStatuses.has(decision.status)
+    && (platform === "" || getPlatform(decision) === platform)
     && (postUrl === "" || decision.postUrl === postUrl)
     && searchedText.includes(searchText)
 }
 
 function applyFilters(entries, activeStatuses) {
+  const platform = document.getElementById("platform-filter").value
   const postUrl = document.getElementById("post-filter").value
   const searchText = document.getElementById("search").value.trim().toLowerCase()
   let visibleCount = 0
 
   for (const entry of entries) {
-    const isVisible = matchesFilters(entry.decision, activeStatuses, postUrl, searchText)
+    const isVisible = matchesFilters(entry.decision, activeStatuses, platform, postUrl, searchText)
     entry.element.hidden = !isVisible
     visibleCount += isVisible ? 1 : 0
   }
@@ -176,6 +181,7 @@ for (const entry of entries) {
   decisionList.append(entry.element)
 }
 
+document.getElementById("platform-filter").addEventListener("change", onFilterChange)
 document.getElementById("post-filter").addEventListener("change", onFilterChange)
 document.getElementById("search").addEventListener("input", onFilterChange)
 document.getElementById("expand-all").addEventListener("click", () => setAllOpen(entries, true))

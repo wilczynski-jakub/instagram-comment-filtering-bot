@@ -1,73 +1,90 @@
-const zipCreated = document.getElementById("zip-created");
-const latestCommit = document.getElementById("latest-commit");
-const dateError = document.getElementById("date-error");
-const dashboardLink = document.getElementById("netlify-dashboard");
-const dashboardLoading = document.getElementById("dashboard-loading");
-const blobsDashboard = document.getElementById("blobs-dashboard");
-const blobsDashboardLoading = document.getElementById("blobs-dashboard-loading");
-const GITHUB_COMMIT_URL = "https://api.github.com/repos/wilczynski-jakub/instagram-comment-filtering-bot/commits/main";
+const COMMIT_URL = "https://api.github.com/repos/wilczynski-jakub/instagram-comment-filtering-bot/commits/main"
+const KYIV_SUMMER_OFFSET = "GMT+3"
+const zipDate = document.getElementById("zip-date")
+const commitDate = document.getElementById("commit-date")
 
-function displayDate(element, value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("Site info contains an invalid date");
+function formatKyivDate(date) {
+  const formatter = new Intl.DateTimeFormat("pl-PL", {
+    timeZone: "Europe/Kyiv",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "shortOffset",
+  })
+  const parts = {}
+
+  for (const part of formatter.formatToParts(date)) {
+    parts[part.type] = part.value
   }
 
-  element.dateTime = date.toISOString();
-  element.textContent = new Intl.DateTimeFormat("pl-PL", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: "Europe/Kyiv",
-  }).format(date);
+  const zone = parts.timeZoneName === KYIV_SUMMER_OFFSET ? "EEST" : "EET"
+
+  return `${parts.day} ${parts.month} ${parts.year} · ${parts.hour}:${parts.minute} ${zone}`
+}
+
+// The status stays hidden until both dates are loaded
+function showDatesStatus() {
+  if (!zipDate.dateTime || !commitDate.dateTime) {
+    return
+  }
+
+  const isOutdated = new Date(commitDate.dateTime) > new Date(zipDate.dateTime)
+
+  document.getElementById("dates").classList.toggle("outdated", isOutdated)
+  document.getElementById("dates-status").hidden = false
+}
+
+function displayDate(element, value) {
+  const date = new Date(value)
+
+  element.textContent = formatKyivDate(date)
+  element.dateTime = date.toISOString()
+
+  showDatesStatus()
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url, { cache: "no-store" })
+
+  if (!response.ok) {
+    throw new Error(`Request for ${url} failed (${response.status})`)
+  }
+
+  return response.json()
+}
+
+function linkNetlifyDashboard(siteName) {
+  const dashboardUrl = `https://app.netlify.com/sites/${encodeURIComponent(siteName)}/deploys`
+  document.getElementById("netlify-dashboard").href = dashboardUrl
 }
 
 async function loadSiteInfo() {
   try {
-    const response = await fetch("/site-info.json", { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error(`Site info request failed (${response.status})`);
-    }
-
-    const siteInfo = await response.json();
-    displayDate(zipCreated, siteInfo.zipCreatedAt);
+    const siteInfo = await fetchJson("/site-info.json")
 
     if (siteInfo.siteName) {
-      dashboardLink.href = `https://app.netlify.com/sites/${encodeURIComponent(siteInfo.siteName)}/deploys`;
-      dashboardLink.hidden = false;
-      dashboardLoading.hidden = true;
-      blobsDashboard.href = `https://app.netlify.com/sites/${encodeURIComponent(siteInfo.siteName)}/blobs`;
-      blobsDashboard.hidden = false;
-      blobsDashboardLoading.hidden = true;
-    } else {
-      dashboardLoading.textContent = "Link do panelu Netlify nie jest skonfigurowany.";
-      blobsDashboardLoading.textContent = "panelu Blobs w Netlify (link nie jest skonfigurowany)";
+      linkNetlifyDashboard(siteInfo.siteName)
     }
+
+    displayDate(zipDate, siteInfo.zipCreatedAt)
   } catch (error) {
-    console.error("Could not load Netlify build info:", error);
-    zipCreated.textContent = "Data niedostępna";
-    dateError.hidden = false;
-    dashboardLoading.textContent = "Link do panelu Netlify jest chwilowo niedostępny.";
-    blobsDashboardLoading.textContent = "panelu Blobs w Netlify";
+    console.error("Could not load site info:", error)
+    zipDate.textContent = "Data niedostępna"
   }
 }
 
 async function loadLatestCommit() {
   try {
-    const response = await fetch(GITHUB_COMMIT_URL, {
-      headers: { Accept: "application/vnd.github+json" },
-      cache: "no-store",
-    });
-    if (!response.ok) {
-      throw new Error(`GitHub API request failed (${response.status})`);
-    }
-
-    const commit = await response.json();
-    displayDate(latestCommit, commit.commit.committer.date);
+    const latestCommit = await fetchJson(COMMIT_URL)
+    displayDate(commitDate, latestCommit.commit.committer.date)
   } catch (error) {
-    console.error("Could not load latest GitHub commit date:", error);
-    latestCommit.textContent = "Data niedostępna";
+    console.error("Could not load the latest commit date:", error)
+    commitDate.textContent = "Data niedostępna"
   }
 }
 
-loadSiteInfo();
-loadLatestCommit();
+loadSiteInfo()
+loadLatestCommit()
