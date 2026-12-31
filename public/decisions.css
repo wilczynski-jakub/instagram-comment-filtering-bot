@@ -166,6 +166,29 @@
   font-size: 13px;
 }
 
+[aria-description] {
+  position: relative;
+}
+
+[aria-description]:hover::after,
+[aria-description]:focus-visible::after {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 260px;
+  padding: 6px 12px;
+  border: 1px solid rgba(167, 139, 250, .45);
+  border-radius: 10px;
+  background: #141c31;
+  color: var(--text);
+  content: attr(aria-description);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: left;
+}
+
 .empty {
   padding: 24px;
   color: var(--faint);

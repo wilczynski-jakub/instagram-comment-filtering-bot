@@ -217,17 +217,18 @@ h1 {
 }
 
 .code-note {
-  padding: 6px 14px;
+  padding: 4px 14px;
   border: 1px solid var(--line);
   border-radius: 13px;
   color: var(--faint);
-  font-size: 12px;
+  font-size: 10.5px;
+  line-height: 14px;
   text-align: center;
 }
 
 .code-note .inline-link:not(:hover) {
-  color: #9d95c4;
-  text-decoration-color: rgba(157, 149, 196, .4);
+  color: #7f7a9e;
+  text-decoration-color: rgba(127, 122, 158, .35);
 }
 
 .steps {

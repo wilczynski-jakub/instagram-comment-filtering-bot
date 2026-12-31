@@ -1,4 +1,8 @@
 const STATUSES = ["HIDDEN", "WOULD_HIDE", "KEPT", "WOULD_KEEP"]
+const STATUS_EXPLANATIONS = {
+  WOULD_HIDE: "The comment breaks the rules, but the bot did not hide it: hiding was turned off (trial mode) or the comment was already hidden.",
+  WOULD_KEEP: "The comment follows the rules, but it was already hidden when the bot checked it. The bot never unhides comments.",
+}
 const URL_SCHEME_PATTERN = /^https?:\/\/(www\.)?/
 const FILTER_CAPTION_LENGTH = 50
 const CUT_MARK = " [...]"
@@ -15,6 +19,13 @@ function createElement(tag, className, text) {
   }
 
   return element
+}
+
+// decisions.css shows the explanation when the element is hovered
+function explainStatus(element, status) {
+  if (status in STATUS_EXPLANATIONS) {
+    element.setAttribute("aria-description", STATUS_EXPLANATIONS[status])
+  }
 }
 
 function addSection(container, label, content) {
@@ -68,9 +79,11 @@ function buildDecisionElement(decision) {
   const element = createElement("details", "decision")
   const summary = createElement("summary")
   const details = createElement("div", "details")
+  const badge = createElement("span", "badge", decision.status)
   element.dataset.status = decision.status
+  explainStatus(badge, decision.status)
 
-  summary.append(createElement("span", "badge", decision.status))
+  summary.append(badge)
   summary.append(createElement("span", "platform", getPlatform(decision)))
   summary.append(createElement("span", "when", decision.decidedAtText))
   summary.append(createElement("span", "comment-start", decision.text))
@@ -98,6 +111,7 @@ function buildDecisionElement(decision) {
 function buildStatusFilter(status, count, activeStatuses, onChange) {
   const button = createElement("button", "status-filter active", status + " (" + count + ")")
   button.dataset.status = status
+  explainStatus(button, status)
 
   button.addEventListener("click", () => {
     if (activeStatuses.has(status)) {
