@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import type { ModerationRuleSections } from "./read-moderation-rules.mts"
 
 const MODEL = "claude-haiku-5-5"
-const REQUEST_TIMEOUT_MS = 8000
+const REQUEST_TIMEOUT_MS = 12000
 const DEFAULT_PROFILE_DESCRIPTION = "an Instagram profile"
 
 function buildInstructions(moderationRules: ModerationRuleSections) {

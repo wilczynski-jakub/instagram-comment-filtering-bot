@@ -3,7 +3,7 @@ import { readRequiredSetting } from "./environment.mts"
 
 const RESET_HEADING = "RESET"
 const MAX_RULES_LENGTH = 20000
-const REQUEST_TIMEOUT_MS = 5000
+const REQUEST_TIMEOUT_MS = 8000
 const CACHE_LIFETIME_MS = 60000
 
 let cachedRules = { text: "", expiresAt: 0 }

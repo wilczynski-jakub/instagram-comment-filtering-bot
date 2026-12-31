@@ -6,7 +6,7 @@ import { createFacebookPlatform } from "../../src/facebook-api.mts"
 import { createInstagramPlatform } from "../../src/instagram-api.mts"
 import { readResetDate } from "../../src/read-moderation-rules.mts"
 
-const TIME_BUDGET_MS = 18000
+const TIME_BUDGET_MS = 10000
 
 // Catches everything, so that a failure of one platform does not stop the other
 async function checkPlatformSafely(

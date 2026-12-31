@@ -3,7 +3,7 @@ import { callGraphApi } from "./graph-api.mts"
 
 const RECENT_POSTS_LIMIT = 10
 const COMMENTS_PER_PAGE_LIMIT = 50
-const REQUEST_TIMEOUT_MS = 5000
+const REQUEST_TIMEOUT_MS = 8000
 
 interface FacebookPost {
   id: string
