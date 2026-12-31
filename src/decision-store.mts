@@ -101,9 +101,19 @@ export async function loadDecisionLog(): Promise<DecisionLog> {
   return decisionLog ?? loadHtmlDecisionLog()
 }
 
-export async function recordBotRun(decisions: StoredDecision[], lastRunAt: Date) {
+async function saveDecisionLog(decisions: StoredDecision[], lastRunAt: Date) {
   const decisionLog: DecisionLog = { lastRunAt: lastRunAt.toISOString(), decisions }
   await openDecisionStore().setJSON(DECISIONS_BLOB_KEY, decisionLog)
+}
+
+// Saves run one after another, because a slower earlier save finishing last would overwrite a newer one
+let pendingSave: Promise<void> = Promise.resolve()
+
+export function recordBotRun(decisions: StoredDecision[], lastRunAt: Date) {
+  const save = pendingSave.then(() => saveDecisionLog(decisions, lastRunAt))
+  pendingSave = save.catch(() => {})
+
+  return save
 }
 
 export function listCheckedCommentIds(decisions: StoredDecision[], resetDate: Date | null) {

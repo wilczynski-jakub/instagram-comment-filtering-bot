@@ -3,6 +3,8 @@ import { recordBotRun, recordDecision } from "./decision-store.mts"
 import type { StoredDecision } from "./decision-store.mts"
 import { readModerationRuleSections } from "./read-moderation-rules.mts"
 
+const COMMENTS_PER_BATCH = 3
+
 export interface Post {
   id: string
   permalink: string
@@ -57,6 +59,22 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
   console.log(`${platform.name} comment ${comment.id}: spam=${verdict.isSpam}, hidden=${shouldHide}, already hidden=${wasAlreadyHidden}`)
 }
 
+// Never throws, so one failed comment does not stop the others in its batch
+async function processCommentSafely(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
+  try {
+    await processComment(platform, comment, post, context)
+  } catch (error) {
+    console.error(
+      `${platform.name} comment ${comment.id} stays unchecked:`,
+      error,
+    )
+  }
+}
+
+function listCommentsToCheck(platform: Platform, comments: Comment[], context: CheckContext) {
+  return comments.filter((comment) => comment.authorId !== platform.ownAuthorId && !context.checkedCommentIds.has(comment.id))
+}
+
 async function checkPost(
   platform: Platform,
   post: Post,
@@ -68,26 +86,16 @@ async function checkPost(
       `${comments.length} comments visible to the API`,
   )
 
-  for (const comment of comments) {
+  const commentsToCheck = listCommentsToCheck(platform, comments, context)
+
+  for (let start = 0; start < commentsToCheck.length; start += COMMENTS_PER_BATCH) {
     if (Date.now() > context.deadline) {
       console.log("Time budget used up, the rest waits for the next run")
       return
     }
 
-    const isOwn = comment.authorId === platform.ownAuthorId
-
-    if (isOwn || context.checkedCommentIds.has(comment.id)) {
-      continue
-    }
-
-    try {
-      await processComment(platform, comment, post, context)
-    } catch (error) {
-      console.error(
-        `${platform.name} comment ${comment.id} stays unchecked:`,
-        error,
-      )
-    }
+    const batch = commentsToCheck.slice(start, start + COMMENTS_PER_BATCH)
+    await Promise.all(batch.map((comment) => processCommentSafely(platform, comment, post, context)))
   }
 }
 
