@@ -1,5 +1,24 @@
 # Instagram Comment Filtering Bot
 
+![Comment moderation bot: the results page](docs/comment-moderation-bot.png)
+
+*The results page, translated into English.*
+
+## What it does
+
+The bot keeps a profile's comment section clean without anyone having to watch it.
+
+1. Every 5 minutes it checks new comments on an Instagram account and, optionally, on a Facebook Page.
+2. Claude judges each comment against rules written in plain sentences in a Google Doc.
+3. It hides comments that break the rules: spam, scams, hate and insults aimed at Ukrainians, historical provocations, Russian propaganda and vulgar attacks.
+4. It leaves calm questions, factual discussion, polite criticism and quoting offensive content in order to condemn it.
+5. It has a trial mode in which nothing is hidden, and it never unhides a comment that was hidden.
+6. A results page lists every decision with its reason and filters, and shows whether the ZIP used for updating the project is up to date.
+
+Demo accounts: [Instagram](https://www.instagram.com/komentarze.demo.4827/) · [Facebook Page](https://www.facebook.com/61598477360674) · [hiding rules](https://docs.google.com/document/d/1gxoEIzIqbTLW644_1f6zm6Ahws4ScSyj-8Lihh3pbik/edit)
+
+## Technical details
+
 A Netlify scheduled function that checks new Instagram and Facebook Page comments every 5 minutes and uses Claude to hide spam, following rules kept in a Google Doc.
 
 ## Setup
