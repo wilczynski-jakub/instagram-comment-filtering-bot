@@ -23,7 +23,7 @@ function addSection(container, label, content) {
 }
 
 function buildPostLink(postUrl) {
-  const postLink = createElement("a", "", postUrl.replace(URL_SCHEME_PATTERN, ""))
+  const postLink = createElement("a", "inline-link", postUrl.replace(URL_SCHEME_PATTERN, ""))
   postLink.href = postUrl
   postLink.target = "_blank"
   postLink.rel = "noopener"
@@ -50,6 +50,20 @@ function getPlatform(decision) {
   return decision.platform ?? "Instagram"
 }
 
+function buildRulesElement(moderationRules) {
+  // Decisions saved by older bot versions have no rules
+  if (!moderationRules) {
+    return createElement("p", "rules meta", "Rules preview is not available for this decision.")
+  }
+
+  const element = createElement("details", "rules")
+  element.append(createElement("summary", "", "Click to expand rules"))
+  addSection(element, "HIDE", createElement("p", "", moderationRules.hide))
+  addSection(element, "KEEP", createElement("p", "", moderationRules.keep))
+
+  return element
+}
+
 function buildDecisionElement(decision) {
   const element = createElement("details", "decision")
   const summary = createElement("summary")
@@ -63,11 +77,7 @@ function buildDecisionElement(decision) {
 
   addSection(details, "Comment", createElement("p", "", decision.text))
   addSection(details, "Reason", createElement("p", "", decision.reason))
-
-  if (decision.moderationRules) {
-    addSection(details, "Rules used — HIDE", createElement("p", "", decision.moderationRules.hide))
-    addSection(details, "Rules used — KEEP", createElement("p", "", decision.moderationRules.keep))
-  }
+  details.append(buildRulesElement(decision.moderationRules))
 
   if (decision.note) {
     addSection(details, "Note", createElement("p", "note", decision.note))
@@ -159,31 +169,60 @@ function setAllOpen(entries, isOpen) {
   }
 }
 
-const decisions = JSON.parse(document.getElementById("decisions-data").textContent)
-decisions.sort((first, second) => second.decidedAt.localeCompare(first.decidedAt))
+function connectFilters(decisions, entries) {
+  const activeStatuses = new Set(STATUSES)
+  const onFilterChange = () => applyFilters(entries, activeStatuses)
+  const statusFilters = document.getElementById("status-filters")
 
-const activeStatuses = new Set(STATUSES)
-const entries = decisions.map((decision) => ({ decision, element: buildDecisionElement(decision) }))
-const onFilterChange = () => applyFilters(entries, activeStatuses)
-const statusFilters = document.getElementById("status-filters")
-const decisionList = document.getElementById("decision-list")
+  for (const status of STATUSES) {
+    const count = decisions.filter((decision) => decision.status === status).length
+    statusFilters.append(buildStatusFilter(status, count, activeStatuses, onFilterChange))
+  }
 
-document.getElementById("summary-line").textContent = decisions.length + " decisions, newest first"
+  fillPostFilter(document.getElementById("post-filter"), decisions)
 
-for (const status of STATUSES) {
-  const count = decisions.filter((decision) => decision.status === status).length
-  statusFilters.append(buildStatusFilter(status, count, activeStatuses, onFilterChange))
+  document.getElementById("platform-filter").addEventListener("change", onFilterChange)
+  document.getElementById("post-filter").addEventListener("change", onFilterChange)
+  document.getElementById("search").addEventListener("input", onFilterChange)
+  document.getElementById("expand-all").addEventListener("click", () => setAllOpen(entries, true))
+  document.getElementById("collapse-all").addEventListener("click", () => setAllOpen(entries, false))
+
+  // The browser may restore earlier filter values after a refresh
+  onFilterChange()
 }
 
-fillPostFilter(document.getElementById("post-filter"), decisions)
+function showDecisions(decisions) {
+  const decisionCount = document.getElementById("decision-count")
 
-for (const entry of entries) {
-  decisionList.append(entry.element)
+  if (decisions.length === 0) {
+    decisionCount.textContent = "No decisions saved yet."
+    return
+  }
+
+  decisions.sort((first, second) => second.decidedAt.localeCompare(first.decidedAt))
+  decisionCount.textContent = decisions.length + " decisions, newest first"
+
+  const entries = decisions.map((decision) => ({ decision, element: buildDecisionElement(decision) }))
+  document.getElementById("decision-list").append(...entries.map((entry) => entry.element))
+
+  connectFilters(decisions, entries)
+  document.getElementById("decision-browser").hidden = false
 }
 
-document.getElementById("platform-filter").addEventListener("change", onFilterChange)
-document.getElementById("post-filter").addEventListener("change", onFilterChange)
-document.getElementById("search").addEventListener("input", onFilterChange)
-document.getElementById("expand-all").addEventListener("click", () => setAllOpen(entries, true))
-document.getElementById("collapse-all").addEventListener("click", () => setAllOpen(entries, false))
-onFilterChange()
+// Uses fetchJson and formatKyivDate from index.js
+async function loadDecisions() {
+  const lastRun = document.getElementById("last-run")
+
+  try {
+    const { lastRunAt, decisions } = await fetchJson("/comment-decisions")
+    lastRun.textContent = lastRunAt ? formatKyivDate(new Date(lastRunAt)) : "none yet"
+
+    showDecisions(decisions)
+  } catch (error) {
+    console.error("Could not load the decisions:", error)
+    lastRun.textContent = "unavailable"
+    document.getElementById("decision-count").textContent = "Decisions could not be loaded."
+  }
+}
+
+loadDecisions()

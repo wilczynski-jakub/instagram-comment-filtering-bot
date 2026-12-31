@@ -1,12 +1,10 @@
 import { getStore } from "@netlify/blobs"
 import { formatKyivDateText } from "./date-text.mts"
-import { buildDecisionsPage, readDecisionsFromPage } from "./decisions-page.mts"
-import type { StoredDecision } from "./decisions-page.mts"
+import { readDecisionLogFromHtml } from "./html-decision-report.mts"
 import type { ModerationRuleSections } from "./read-moderation-rules.mts"
 
-const DECISIONS_BLOB_KEY = "COMMENTS_DECISIONS.html"
-const LEGACY_DECISIONS_BLOB_KEY = "decisions.html"
-const PAGE_CONTENT_TYPE = "text/html; charset=utf-8"
+const DECISIONS_BLOB_KEY = "COMMENTS_DECISIONS.json"
+const HTML_REPORT_BLOB_KEYS = ["COMMENTS_DECISIONS.html", "decisions.html"]
 const ALREADY_HIDDEN_NOTE = "The comment was already hidden when the bot checked it, so the bot did not change it."
 const HIDING_OFF_NOTE = "The comment was not hidden, because HIDE_COMMENTS is not set to true."
 
@@ -22,6 +20,25 @@ export interface Decision {
   reason: string
   moderationRules: ModerationRuleSections
   decidedAt: Date
+}
+
+export interface StoredDecision {
+  platform?: string
+  commentId: string
+  postUrl: string
+  postCaption: string | null
+  text: string
+  status: string
+  reason: string
+  note: string | null
+  moderationRules?: ModerationRuleSections
+  decidedAt: string
+  decidedAtText: string
+}
+
+export interface DecisionLog {
+  lastRunAt: string | null
+  decisions: StoredDecision[]
 }
 
 function openDecisionStore() {
@@ -64,33 +81,29 @@ function toStoredDecision(decision: Decision): StoredDecision {
   }
 }
 
-export async function loadDecisions() {
+async function loadHtmlDecisionLog(): Promise<DecisionLog> {
   const store = openDecisionStore()
-  let page = await store.get(DECISIONS_BLOB_KEY)
 
-  if (page === null) {
-    page = await store.get(LEGACY_DECISIONS_BLOB_KEY)
+  for (const blobKey of HTML_REPORT_BLOB_KEYS) {
+    const page = await store.get(blobKey)
 
     if (page !== null) {
-      await store.set(DECISIONS_BLOB_KEY, page)
-      await store.delete(LEGACY_DECISIONS_BLOB_KEY)
+      return readDecisionLogFromHtml(page)
     }
   }
 
-  return page === null ? [] : readDecisionsFromPage(page)
+  return { lastRunAt: null, decisions: [] }
 }
 
-export function loadDecisionsPage() {
-  return openDecisionStore().get(DECISIONS_BLOB_KEY)
-}
+export async function loadDecisionLog(): Promise<DecisionLog> {
+  const decisionLog: DecisionLog | null = await openDecisionStore().get(DECISIONS_BLOB_KEY, { type: "json" })
 
-async function writeDecisionsPage(decisions: StoredDecision[], lastRunAt: Date) {
-  const page = new Blob([await buildDecisionsPage(decisions, lastRunAt)], { type: PAGE_CONTENT_TYPE })
-  await openDecisionStore().set(DECISIONS_BLOB_KEY, page)
+  return decisionLog ?? loadHtmlDecisionLog()
 }
 
 export async function recordBotRun(decisions: StoredDecision[], lastRunAt: Date) {
-  await writeDecisionsPage(decisions, lastRunAt)
+  const decisionLog: DecisionLog = { lastRunAt: lastRunAt.toISOString(), decisions }
+  await openDecisionStore().setJSON(DECISIONS_BLOB_KEY, decisionLog)
 }
 
 export function listCheckedCommentIds(decisions: StoredDecision[], resetDate: Date | null) {
@@ -105,7 +118,7 @@ export function listCheckedCommentIds(decisions: StoredDecision[], resetDate: Da
   return checkedCommentIds
 }
 
-// Replaces the comment's earlier decision in the list (if any) and rewrites the whole page blob
+// Replaces the comment's earlier decision in the list (if any) and rewrites the whole decision log
 export async function recordDecision(decisions: StoredDecision[], decision: Decision, lastRunAt: Date) {
   const storedDecision = toStoredDecision(decision)
   const earlierIndex = decisions.findIndex((existing) => existing.commentId === decision.commentId)
@@ -116,5 +129,5 @@ export async function recordDecision(decisions: StoredDecision[], decision: Deci
     decisions[earlierIndex] = storedDecision
   }
 
-  await writeDecisionsPage(decisions, lastRunAt)
+  await recordBotRun(decisions, lastRunAt)
 }

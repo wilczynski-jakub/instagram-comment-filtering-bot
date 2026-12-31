@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions"
 import { checkPlatform } from "../../src/check-comments.mts"
 import type { CheckContext, Platform } from "../../src/check-comments.mts"
-import { listCheckedCommentIds, loadDecisions, recordBotRun } from "../../src/decision-store.mts"
+import { listCheckedCommentIds, loadDecisionLog, recordBotRun } from "../../src/decision-store.mts"
 import { createFacebookPlatform } from "../../src/facebook-api.mts"
 import { createInstagramPlatform } from "../../src/instagram-api.mts"
 import { readResetDate } from "../../src/read-moderation-rules.mts"
@@ -32,7 +32,7 @@ export default async () => {
   const isHidingEnabled = Netlify.env.get("HIDE_COMMENTS") === "true"
   const deadline = Date.now() + TIME_BUDGET_MS
   const lastRunAt = new Date()
-  const decisions = await loadDecisions()
+  const { decisions } = await loadDecisionLog()
   await recordBotRun(decisions, lastRunAt)
   const resetDate = await readResetDate()
   const checkedCommentIds = listCheckedCommentIds(decisions, resetDate)

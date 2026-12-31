@@ -7,7 +7,9 @@
     <meta name="description" content="Bot moderujący komentarze: wersja projektu, aktualizacja i decyzje bota.">
     <title>Bot moderujący komentarze</title>
     <link rel="stylesheet" href="/index.css">
+    <link rel="stylesheet" href="/decisions.css">
     <script src="/index.js" defer></script>
+    <script src="/decisions.js" defer></script>
   </head>
   <body>
     <main class="shell">
@@ -40,9 +42,7 @@
         <h2>Jak zaktualizować projekt?</h2>
         <div class="actions">
           <a class="button" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot/releases/latest/download/netlify-site.zip"><img class="button-icon" src="/images/download-zip.svg" alt="">ZIP projektu do wgrania na Netlify</a>
-          <span class="bracket" aria-hidden="true">(</span>
           <span class="code-note">Kod z GitHuba można zobaczyć tutaj:<br><a class="inline-link" href="https://github.com/wilczynski-jakub/instagram-comment-filtering-bot" target="_blank" rel="noopener">github.com/wilczynski-jakub/<br>instagram-comment-filtering-bot</a></span>
-          <span class="bracket" aria-hidden="true">)</span>
         </div>
         <ol class="steps">
           <li><span class="step-number">1</span><span>Otworzyć <a class="inline-link" href="/netlify-deploys" target="_blank" rel="noopener">panel “deployów” Netlify</a>.</span></li>
@@ -51,8 +51,26 @@
         </ol>
       </section>
 
-      <section class="decisions">
-        <iframe title="Decyzje bota" src="/comment-decisions" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"></iframe>
+      <section class="card" lang="en">
+        <h2>Comment decisions</h2>
+        <p class="summary-line">Last bot run: <time id="last-run">loading…</time> · <a class="inline-link" href="">Refresh page</a></p>
+        <p class="summary-line" id="decision-count"></p>
+        <div id="decision-browser" hidden>
+          <div class="filters">
+            <span id="status-filters"></span>
+            <select id="platform-filter" aria-label="Platform">
+              <option value="">All platforms</option>
+              <option>Instagram</option>
+              <option>Facebook</option>
+            </select>
+            <select id="post-filter" aria-label="Post"></select>
+            <input id="search" type="search" placeholder="Search comment, reason or ID" aria-label="Search">
+            <button class="plain" id="expand-all">Expand all</button>
+            <button class="plain" id="collapse-all">Collapse all</button>
+          </div>
+          <div id="decision-list"></div>
+          <p class="empty" id="no-matches" hidden>No decisions match the filters.</p>
+        </div>
       </section>
     </main>
   </body>

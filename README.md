@@ -28,7 +28,7 @@ The ZIP is downloadable from the latest GitHub Release without a GitHub account.
 
 The landing page fetches the latest commit date directly from GitHub whenever it loads and shows a warning when that commit is newer than the deployed ZIP. Dates are in Kyiv time.
 
-The page also shows the stored decisions, including the comments, through the `show-decisions-page` function at `/comment-decisions`. Before deploying, make the site private or password-protected in Netlify, and check that `/comment-decisions` is blocked too.
+The page also shows the stored decisions, including the comments, through the `send-decisions` function at `/comment-decisions`. Before deploying, make the site private or password-protected in Netlify, and check that `/comment-decisions` is blocked too.
 
 ## Rules document
 
@@ -38,10 +38,10 @@ The bot no longer stores a persistent backup of the rules. If the document canno
 
 ## Stored decisions
 
-All decisions are kept in `COMMENTS_DECISIONS.html` in the Netlify Blobs store `comment-decisions`. The old `decisions.html` key is migrated automatically on the next run. The page header shows the last bot run. Each new decision entry includes the `HIDE` and `KEEP` rule sections used to classify it, but not the rest of the rules document. Older entries may not have these sections.
+All decisions and the time of the last bot run are kept in `COMMENTS_DECISIONS.json` in the Netlify Blobs store `comment-decisions`. Decisions from the older HTML reports (`COMMENTS_DECISIONS.html` or `decisions.html`) are copied to it on the next run; the HTML blob stays untouched as a backup. Each new decision entry includes the `HIDE` and `KEEP` rule sections used to classify it, but not the rest of the rules document. Older entries may not have these sections.
 
-The landing page displays this report. The report has status filters, a platform filter (entries without a platform count as Instagram), a post filter, a search box and collapsible entries with the date (Kyiv time), the full comment, Claude's reason, the rules used, a note when nothing was changed, the post's text, the post link and the comment ID. The post filter shows the first 50 characters of each post's text with its link in brackets.
+The landing page lists the decisions, with status filters, a platform filter (entries without a platform count as Instagram), a post filter, a search box and collapsible entries with the date (Kyiv time), the full comment, Claude's reason, the rules used, a note when nothing was changed, the post's text, the post link and the comment ID. The post filter shows the first 50 characters of each post's text with its link in brackets.
 
 The statuses are `HIDDEN` (hidden), `KEPT` (not spam), `WOULD_HIDE` (spam left visible, because `HIDE_COMMENTS` is not `true` or the comment was already hidden) and `WOULD_KEEP` (not spam, the comment was already hidden). The bot never unhides a comment.
 
-The page is built from [src/decisions-page.html](src/decisions-page.html), [src/decisions-page.css](src/decisions-page.css) and [src/decisions-page.js](src/decisions-page.js); the decisions themselves sit in the page as JSON, which the bot reads back on the next run.
+The list is built by [public/decisions.js](public/decisions.js) and [public/decisions.css](public/decisions.css).

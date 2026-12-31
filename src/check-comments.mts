@@ -1,6 +1,6 @@
 import { classifyWithClaude } from "./classify-with-claude.mts"
 import { recordBotRun, recordDecision } from "./decision-store.mts"
-import type { StoredDecision } from "./decisions-page.mts"
+import type { StoredDecision } from "./decision-store.mts"
 import { readModerationRuleSections } from "./read-moderation-rules.mts"
 
 export interface Post {
