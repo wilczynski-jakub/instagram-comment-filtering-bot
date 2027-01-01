@@ -187,10 +187,30 @@ function buildPostGroup(post, entries) {
   return element
 }
 
+function buildEmptyPosts(groups) {
+  const element = createElement(
+    "details",
+    "empty-posts",
+  )
+  const noun = groups.length === 1
+    ? "post"
+    : "posts"
+  const label = groups.length + " " + noun
+    + " with no new comments found"
+
+  element.append(
+    createElement("summary", "", label),
+  )
+  element.append(...groups)
+
+  return element
+}
+
 function buildPostGroups(run, entries) {
   const posts = run?.posts ?? []
   const unassigned = new Set(entries)
-  const elements = []
+  const emptyGroups = []
+  const filledGroups = []
 
   for (const post of posts) {
     const postEntries = entries.filter(
@@ -203,16 +223,32 @@ function buildPostGroups(run, entries) {
       unassigned.delete(entry)
     }
 
-    elements.push(
+    const isEmpty = postEntries.length === 0
+    const target = isEmpty
+      ? emptyGroups
+      : filledGroups
+
+    target.push(
       buildPostGroup(post, postEntries),
     )
   }
 
-  for (const entry of unassigned) {
-    elements.push(entry.element)
+  const looseElements = [...unassigned].map(
+    (entry) => entry.element,
+  )
+
+  if (emptyGroups.length === 0) {
+    return [
+      ...filledGroups,
+      ...looseElements,
+    ]
   }
 
-  return elements
+  return [
+    buildEmptyPosts(emptyGroups),
+    ...filledGroups,
+    ...looseElements,
+  ]
 }
 
 function buildEventLine(event) {
@@ -440,6 +476,15 @@ function updatePostGroups(
 
     postGroup.hidden =
       isFiltering && !visibleDecision
+  }
+
+  const emptySections =
+    runElement.querySelectorAll(
+      ".empty-posts",
+    )
+
+  for (const section of emptySections) {
+    section.hidden = isFiltering
   }
 }
 
