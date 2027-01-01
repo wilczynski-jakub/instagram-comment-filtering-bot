@@ -9,9 +9,17 @@ const FILTER_CAPTION_LENGTH = 50
 const CUT_MARK = " [...]"
 const POST_TITLE_LENGTH = 40
 
-const UNKNOWN_DATE_TEXT =
-  "Unknown date (the comment " +
-  "may have been deleted)"
+// Older decisions get the date in a
+// later run of the bot
+const PENDING_DATE_TEXT =
+  "Date pending (asked in a " +
+  "later run)"
+
+// The API said the comment is gone,
+// so the date is not asked for again
+const MISSING_DATE_TEXT =
+  "Date unavailable (comment " +
+  "probably deleted)"
 
 const UNKNOWN_AUTHOR_TEXT =
   "Unknown author"
@@ -103,6 +111,18 @@ function buildRulesElement(moderationRules) {
   return element
 }
 
+// No field at all: not asked for yet.
+// null: asked, and the comment is gone.
+function describeMissingDate(decision) {
+  const wasChecked =
+    decision.commentCreatedAtText
+      !== undefined
+
+  return wasChecked
+    ? MISSING_DATE_TEXT
+    : PENDING_DATE_TEXT
+}
+
 // Older decisions may not have the date
 // or author yet, or the comment is gone
 function buildOptionalText(
@@ -132,7 +152,7 @@ function buildDecisionElement(decision) {
   const when = buildOptionalText(
     "when",
     decision.commentCreatedAtText,
-    UNKNOWN_DATE_TEXT,
+    describeMissingDate(decision),
   )
 
   const author = buildOptionalText(
