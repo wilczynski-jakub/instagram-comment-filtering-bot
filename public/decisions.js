@@ -187,6 +187,17 @@ function buildProblemBox(run) {
 }
 
 // Uses formatKyivDate from index.js
+// Older runs have no duration saved
+function formatRunDuration(durationMs) {
+  if (typeof durationMs !== "number") {
+    return null
+  }
+
+  const seconds = durationMs / 1000
+
+  return `took ${seconds.toFixed(1)} s`
+}
+
 function buildRunHead(run) {
   const head = createElement("div", "run-head")
 
@@ -201,6 +212,18 @@ function buildRunHead(run) {
   head.append(createElement("span", "run-time", formatKyivDate(new Date(run.startedAt))))
   head.append(createElement("span", "run-badge " + (isProblem ? "problem" : "ok"), run.status))
   head.append(createElement("span", "run-summary", run.summary))
+
+  const duration = formatRunDuration(
+    run.durationMs,
+  )
+
+  if (duration !== null) {
+    head.append(createElement(
+      "span",
+      "run-duration",
+      duration,
+    ))
+  }
 
   return head
 }

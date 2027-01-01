@@ -254,6 +254,12 @@
   font-size: 14px;
 }
 
+.run-duration {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 .problem-box {
   margin: 0 0 10px;
   padding: 4px 16px 12px;

@@ -34,6 +34,7 @@ export interface RunReport {
 
 export interface RunRecord {
   startedAt: string
+  durationMs: number | null
   status: "OK" | "PROBLEM"
   summary: string
   todo: string | null
@@ -188,6 +189,8 @@ export function buildRunRecord(
 
   return {
     startedAt: report.startedAt.toISOString(),
+    durationMs: Date.now() -
+      report.startedAt.getTime(),
     status: hasProblems ? "PROBLEM" : "OK",
     summary,
     todo: report.todos.join(" ") || null,
@@ -210,6 +213,7 @@ export function buildUnfinishedRecord(
 ): RunRecord {
   return {
     startedAt: startedAt.toISOString(),
+    durationMs: null,
     status: "PROBLEM",
     summary: "This run did not finish. " +
       "It was probably stopped because " +
