@@ -1,5 +1,10 @@
 import type { Config } from "@netlify/functions"
-import { checkPlatform } from "../../src/check-comments.mts"
+
+import {
+  backfillCommentDates,
+  checkPlatform,
+} from "../../src/check-comments.mts"
+
 import type { CheckContext, Platform } from "../../src/check-comments.mts"
 import { listCheckedCommentIds, loadDecisionLog, recordBotRun } from "../../src/decision-store.mts"
 import { createFacebookPlatform } from "../../src/facebook-api.mts"
@@ -30,7 +35,10 @@ import type { RunReport } from "../../src/run-log.mts"
 const TIME_BUDGET_MS = 8000
 const TIME_LIMIT_PROBLEM_RUNS = 3
 
-// Catches everything, so that a failure of one platform does not stop the other
+// Catches everything, so that a failure of one platform does not stop the other.
+// Returns the platform only when its check
+// worked, so older dates are asked for
+// only where the API works.
 async function checkPlatformSafely(
   name: Platform["name"],
   createPlatform: () => Platform | null,
@@ -46,10 +54,12 @@ async function checkPlatformSafely(
         `${name} is not set up, skipped.`,
       )
 
-      return
+      return null
     }
 
     await checkPlatform(platform, context)
+
+    return platform
   } catch (error) {
     const { text, todo } =
       explainPlatformError(name, error)
@@ -60,6 +70,8 @@ async function checkPlatformSafely(
       todo,
       error,
     )
+
+    return null
   }
 }
 
@@ -141,25 +153,46 @@ async function runChecks(
     report,
   }
 
-  await checkPlatformSafely(
-    "Instagram",
-    () => createInstagramPlatform(
-      options.values.INSTAGRAM_MAX_POSTS,
-      options.values
-        .INSTAGRAM_MAX_COMMENTS_PER_POST,
-    ),
-    context,
-  )
+  const {
+    INSTAGRAM_MAX_POSTS,
+    INSTAGRAM_MAX_COMMENTS_PER_POST,
+    FACEBOOK_MAX_POSTS,
+    FACEBOOK_MAX_COMMENTS_PER_POST,
+  } = options.values
 
-  await checkPlatformSafely(
-    "Facebook",
-    () => createFacebookPlatform(
-      options.values.FACEBOOK_MAX_POSTS,
-      options.values
-        .FACEBOOK_MAX_COMMENTS_PER_POST,
-    ),
-    context,
-  )
+  const instagram =
+    await checkPlatformSafely(
+      "Instagram",
+      () => createInstagramPlatform(
+        INSTAGRAM_MAX_POSTS,
+        INSTAGRAM_MAX_COMMENTS_PER_POST,
+      ),
+      context,
+    )
+
+  const facebook =
+    await checkPlatformSafely(
+      "Facebook",
+      () => createFacebookPlatform(
+        FACEBOOK_MAX_POSTS,
+        FACEBOOK_MAX_COMMENTS_PER_POST,
+      ),
+      context,
+    )
+
+  // Older decisions only after both
+  // platforms checked new comments
+  const checked = [instagram, facebook]
+  for (const platform of checked) {
+    if (platform === null) {
+      continue
+    }
+
+    await backfillCommentDates(
+      platform,
+      context,
+    )
+  }
 }
 
 // Running out of time once in a while is

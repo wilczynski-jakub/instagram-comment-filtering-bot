@@ -9,6 +9,13 @@ const FILTER_CAPTION_LENGTH = 50
 const CUT_MARK = " [...]"
 const POST_TITLE_LENGTH = 40
 
+const UNKNOWN_DATE_TEXT =
+  "Unknown date (the comment " +
+  "may have been deleted)"
+
+const UNKNOWN_AUTHOR_TEXT =
+  "Unknown author"
+
 function createElement(tag, className, text) {
   const element = document.createElement(tag)
 
@@ -96,6 +103,24 @@ function buildRulesElement(moderationRules) {
   return element
 }
 
+// Older decisions may not have the date
+// or author yet, or the comment is gone
+function buildOptionalText(
+  className,
+  text,
+  fallback,
+) {
+  const fullClassName = text
+    ? className
+    : className + " unknown"
+
+  return createElement(
+    "span",
+    fullClassName,
+    text ?? fallback,
+  )
+}
+
 function buildDecisionElement(decision) {
   const element = createElement("details", "decision")
   const summary = createElement("summary")
@@ -104,10 +129,23 @@ function buildDecisionElement(decision) {
   element.dataset.status = decision.status
   explainStatus(badge, decision.status)
 
+  const when = buildOptionalText(
+    "when",
+    decision.commentCreatedAtText,
+    UNKNOWN_DATE_TEXT,
+  )
+
+  const author = buildOptionalText(
+    "author",
+    decision.author,
+    UNKNOWN_AUTHOR_TEXT,
+  )
+
   summary.append(badge)
   summary.append(createElement("span", "platform", getPlatform(decision)))
-  summary.append(createElement("span", "when", decision.decidedAtText))
+  summary.append(when)
   summary.append(createElement("span", "comment-start", decision.text))
+  summary.append(author)
 
   addSection(details, "Comment", createElement("p", "", decision.text))
   addSection(details, "Reason", createElement("p", "", decision.reason))

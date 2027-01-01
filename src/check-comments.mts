@@ -1,5 +1,12 @@
 import { classifyWithClaude } from "./classify-with-claude.mts"
-import { recordBotRun, recordDecision } from "./decision-store.mts"
+
+import {
+  listDecisionsWithoutDate,
+  recordBotRun,
+  recordDecision,
+  setCommentDetails,
+} from "./decision-store.mts"
+
 import type { StoredDecision } from "./decision-store.mts"
 import { ExplainedError } from "./explain-error.mts"
 import { readModerationRuleSections } from "./read-moderation-rules.mts"
@@ -12,6 +19,9 @@ import {
 import type { RunReport } from "./run-log.mts"
 
 const COMMENTS_PER_BATCH = 3
+// Older decisions get their comment date
+// a few at a time, to keep runs short
+const DATES_PER_RUN = 20
 
 export interface Post {
   id: string
@@ -24,6 +34,17 @@ export interface Comment {
   text: string
   authorId?: string
   hidden?: boolean
+  // When the user wrote the comment, as
+  // date text from the platform's API
+  createdAt?: string
+  // Shown on the page. authorId is only
+  // for spotting the page's own comments.
+  authorName?: string
+}
+
+export interface CommentDetails {
+  createdAt: Date | null
+  author: string | null
 }
 
 export interface Platform {
@@ -32,6 +53,12 @@ export interface Platform {
   listRecentPosts(): Promise<Post[]>
   listComments(postId: string): Promise<Comment[]>
   hideComment(commentId: string): Promise<void>
+  // null when the comment no longer
+  // exists. Throws on other failures,
+  // so it is asked for again later.
+  readCommentDetails(
+    commentId: string,
+  ): Promise<CommentDetails | null>
 }
 
 export interface CheckContext {
@@ -93,6 +120,11 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
     hidden: shouldHide,
     wasAlreadyHidden,
     decidedAt: new Date(),
+    // null when the API gave no date
+    commentCreatedAt: comment.createdAt
+      ? new Date(comment.createdAt)
+      : null,
+    author: comment.authorName ?? null,
   }
 
   await explainFailure(
@@ -253,6 +285,97 @@ async function checkPostSafely(
       result: "Could not be checked",
     })
   }
+}
+
+// undefined means a temporary failure:
+// it is asked for again in the next run
+async function readCommentDetailsSafely(
+  platform: Platform,
+  commentId: string,
+) {
+  const reading =
+    platform.readCommentDetails(commentId)
+
+  return reading.catch(() => undefined)
+}
+
+// A failed save only means these dates
+// are asked for again in the next run
+async function saveFilledDates(
+  context: CheckContext,
+  platformName: string,
+  filledCount: number,
+) {
+  const saved = await recordBotRun(
+    context.decisions,
+    context.lastRunAt,
+  ).then(() => true, () => false)
+
+  const text = saved
+    ? `${platformName}: added the date ` +
+      "and author of " +
+      `${filledCount} older comments.`
+    : `${platformName}: dates and ` +
+      "authors of older comments could " +
+      "not be saved."
+
+  addRunEvent(
+    context.report,
+    "info",
+    text,
+  )
+}
+
+// Fills in the comment date and author of
+// decisions saved before they were
+// stored. Called after all platforms, so
+// new comments always get the time first.
+export async function backfillCommentDates(
+  platform: Platform,
+  context: CheckContext,
+) {
+  const waiting =
+    listDecisionsWithoutDate(
+      context.decisions,
+      platform.name,
+    ).slice(0, DATES_PER_RUN)
+
+  let filledCount = 0
+  for (const decision of waiting) {
+    if (Date.now() > context.deadline) {
+      break
+    }
+
+    const details =
+      await readCommentDetailsSafely(
+        platform,
+        decision.commentId,
+      )
+
+    // Temporary failure: try next run
+    if (details === undefined) {
+      continue
+    }
+
+    // null: the comment no longer exists
+    setCommentDetails(
+      decision,
+      details?.createdAt ?? null,
+      details?.author ?? null,
+    )
+
+    filledCount += 1
+  }
+
+  if (filledCount === 0) {
+    return
+  }
+
+  await saveFilledDates(
+    context,
+    platform.name,
+    filledCount,
+  )
 }
 
 export async function checkPlatform(

@@ -1,5 +1,14 @@
-import type { Comment, Platform, Post } from "./check-comments.mts"
-import { callGraphApi } from "./graph-api.mts"
+import type {
+  Comment,
+  CommentDetails,
+  Platform,
+  Post,
+} from "./check-comments.mts"
+
+import {
+  callGraphApi,
+  nullIfMissing,
+} from "./graph-api.mts"
 
 const COMMENTS_PER_PAGE_LIMIT = 50
 const REQUEST_TIMEOUT_MS = 8000
@@ -13,8 +22,9 @@ interface FacebookPost {
 interface FacebookComment {
   id: string
   message?: string
-  from?: { id: string }
+  from?: { id: string, name?: string }
   is_hidden?: boolean
+  created_time?: string
 }
 
 function callFacebookApi(path: string, accessToken: string, method = "GET") {
@@ -50,7 +60,7 @@ async function listAllComments(
   maxComments: number,
 ) {
   const path =
-    `${postId}/comments?filter=stream&fields=id,message,from,is_hidden` +
+    `${postId}/comments?filter=stream&fields=id,message,from{id,name},is_hidden,created_time` +
     `&limit=${COMMENTS_PER_PAGE_LIMIT}`
   const comments: FacebookComment[] = []
   let cursorParameter = ""
@@ -81,7 +91,9 @@ async function listComments(
         id: comment.id,
         text: comment.message,
         authorId: comment.from?.id,
+        authorName: comment.from?.name,
         hidden: comment.is_hidden,
+        createdAt: comment.created_time,
       })
     }
   }
@@ -91,6 +103,28 @@ async function listComments(
 
 async function hideComment(commentId: string, accessToken: string) {
   await callFacebookApi(`${commentId}?is_hidden=true`, accessToken, "POST")
+}
+
+async function readCommentDetails(
+  commentId: string,
+  accessToken: string,
+): Promise<CommentDetails | null> {
+  const reading = callFacebookApi(
+    `${commentId}` +
+      "?fields=created_time,from{id,name}",
+    accessToken,
+  )
+
+  return reading.then(
+    (comment: FacebookComment) => ({
+      // Kept as null if Facebook gave none
+      createdAt: comment.created_time
+        ? new Date(comment.created_time)
+        : null,
+      author: comment.from?.name ?? null,
+    }),
+    nullIfMissing,
+  )
 }
 
 export function createFacebookPlatform(
@@ -110,5 +144,10 @@ export function createFacebookPlatform(
     listRecentPosts: () => listRecentPosts(pageId, accessToken, maxPosts),
     listComments: postId => listComments(postId, accessToken, maxComments),
     hideComment: commentId => hideComment(commentId, accessToken),
+    readCommentDetails: commentId =>
+      readCommentDetails(
+        commentId,
+        accessToken,
+      ),
   }
 }

@@ -20,6 +20,8 @@ export interface Decision {
   reason: string
   moderationRules: ModerationRuleSections
   decidedAt: Date
+  commentCreatedAt: Date | null
+  author: string | null
 }
 
 export interface StoredDecision {
@@ -34,6 +36,15 @@ export interface StoredDecision {
   moderationRules?: ModerationRuleSections
   decidedAt: string
   decidedAtText: string
+  // Missing in decisions saved before the
+  // comment date was stored. null means
+  // the date is known to be unavailable.
+  commentCreatedAt?: string | null
+  commentCreatedAtText?: string | null
+  // Instagram username or Facebook name.
+  // Missing in older decisions, like the
+  // comment date.
+  author?: string | null
 }
 
 export interface DecisionLog {
@@ -65,8 +76,45 @@ function describeNote(decision: Decision) {
   return null
 }
 
+export function setCommentDetails(
+  decision: StoredDecision,
+  createdAt: Date | null,
+  author: string | null,
+) {
+  decision.commentCreatedAt =
+    createdAt?.toISOString() ?? null
+
+  decision.commentCreatedAtText = createdAt
+    ? formatKyivDateText(createdAt)
+    : null
+
+  decision.author = author
+}
+
+// Decisions saved before the comment date
+// was stored have no such field at all
+export function listDecisionsWithoutDate(
+  decisions: StoredDecision[],
+  platformName: string,
+) {
+  // Decisions saved before Facebook
+  // support have no platform: they all
+  // came from Instagram
+  const matching = decisions.filter(
+    (decision) =>
+      (decision.platform ?? "Instagram")
+        === platformName,
+  )
+
+  return matching.filter(
+    (decision) =>
+      decision.commentCreatedAt
+        === undefined,
+  )
+}
+
 function toStoredDecision(decision: Decision): StoredDecision {
-  return {
+  const stored: StoredDecision = {
     platform: decision.platform,
     commentId: decision.commentId,
     postUrl: decision.postUrl,
@@ -79,6 +127,14 @@ function toStoredDecision(decision: Decision): StoredDecision {
     decidedAt: decision.decidedAt.toISOString(),
     decidedAtText: formatKyivDateText(decision.decidedAt),
   }
+
+  setCommentDetails(
+    stored,
+    decision.commentCreatedAt,
+    decision.author,
+  )
+
+  return stored
 }
 
 async function loadHtmlDecisionLog(): Promise<DecisionLog> {

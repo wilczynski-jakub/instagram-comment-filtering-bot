@@ -1,6 +1,14 @@
-import type { Platform } from "./check-comments.mts"
 import { readRequiredSetting } from "./environment.mts"
-import { callGraphApi } from "./graph-api.mts"
+
+import type {
+  CommentDetails,
+  Platform,
+} from "./check-comments.mts"
+
+import {
+  callGraphApi,
+  nullIfMissing,
+} from "./graph-api.mts"
 
 export interface InstagramPost {
   id: string
@@ -64,6 +72,26 @@ export async function hideComment(commentId: string, accessToken: string) {
   await callGraphApi(`${commentId}?hide=true`, accessToken, { method: "POST" })
 }
 
+export async function readCommentDetails(
+  commentId: string,
+  accessToken: string,
+): Promise<CommentDetails | null> {
+  const reading = callGraphApi(
+    `${commentId}` +
+      "?fields=timestamp,username",
+    accessToken,
+  )
+
+  return reading.then(
+    (comment: InstagramComment) => ({
+      createdAt:
+        new Date(comment.timestamp),
+      author: comment.username ?? null,
+    }),
+    nullIfMissing,
+  )
+}
+
 export function createInstagramPlatform(
   maxPosts: number,
   maxComments: number,
@@ -90,8 +118,15 @@ export function createInstagramPlatform(
       return comments.map(comment => ({
         ...comment,
         authorId: comment.username,
+        authorName: comment.username,
+        createdAt: comment.timestamp,
       }))
     },
     hideComment: commentId => hideComment(commentId, accessToken),
+    readCommentDetails: commentId =>
+      readCommentDetails(
+        commentId,
+        accessToken,
+      ),
   }
 }

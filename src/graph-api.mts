@@ -13,6 +13,18 @@ interface GraphApiRequest {
   signal?: AbortSignal
 }
 
+// Carries the Graph API error code, so
+// callers can tell a missing object from
+// a temporary failure
+export class GraphApiFailure extends Error {
+  code: number
+
+  constructor(message: string, code: number) {
+    super(message)
+    this.code = code
+  }
+}
+
 function describeError(error: GraphApiError | undefined) {
   const code = error?.code ?? 0
   const isAccessError = ACCESS_ERROR_CODES.includes(code) || (code >= 200 && code < 300)
@@ -40,8 +52,31 @@ export async function callGraphApi(path: string, accessToken: string, request: G
   const body = await response.json()
 
   if (!response.ok) {
-    throw new Error(`Graph API ${method} failed (${response.status}), ${describeError(body.error)}`)
+    throw new GraphApiFailure(
+      `Graph API ${method} failed ` +
+        `(${response.status}), ` +
+        describeError(body.error),
+      body.error?.code ?? 0,
+    )
   }
 
   return body
+}
+
+// Code 100: the object does not exist or
+// cannot be read. For a comment on our
+// own page that most likely means it was
+// deleted. Other errors are thrown.
+export function nullIfMissing(
+  error: unknown,
+) {
+  const isMissing =
+    error instanceof GraphApiFailure
+    && error.code === 100
+
+  if (!isMissing) {
+    throw error
+  }
+
+  return null
 }
