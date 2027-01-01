@@ -11,11 +11,17 @@ let cachedRules = { text: "", expiresAt: 0 }
 export interface ModerationRuleSections {
   hide: string
   keep: string
+  reset: string
 }
 
 export function extractModerationRuleSections(text: string): ModerationRuleSections {
-  let currentSection: "HIDE" | "KEEP" | null = null
-  const sections: Record<"HIDE" | "KEEP", string[]> = { HIDE: [], KEEP: [] }
+  type SectionName = "HIDE" | "KEEP" | "RESET"
+  let currentSection: SectionName | null = null
+  const sections: Record<SectionName, string[]> = {
+    HIDE: [],
+    KEEP: [],
+    RESET: [],
+  }
 
   for (const line of text.split(/\r?\n/)) {
     const heading = line.trim().replace(/^#+\s*/, "").replace(/:$/, "").trim().toUpperCase()
@@ -23,7 +29,7 @@ export function extractModerationRuleSections(text: string): ModerationRuleSecti
     if (heading === "HIDE" || heading === "KEEP") {
       currentSection = heading
     } else if (heading === RESET_HEADING) {
-      currentSection = null
+      currentSection = "RESET"
     } else if (currentSection) {
       sections[currentSection].push(line)
     }
@@ -32,6 +38,7 @@ export function extractModerationRuleSections(text: string): ModerationRuleSecti
   const result = {
     hide: sections.HIDE.join("\n").trim(),
     keep: sections.KEEP.join("\n").trim(),
+    reset: sections.RESET.join("\n").trim(),
   }
 
   if (!result.hide || !result.keep) {
