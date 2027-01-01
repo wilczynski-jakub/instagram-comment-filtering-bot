@@ -1,6 +1,7 @@
 import { classifyWithClaude } from "./classify-with-claude.mts"
 import { recordBotRun, recordDecision } from "./decision-store.mts"
 import type { StoredDecision } from "./decision-store.mts"
+import { ExplainedError } from "./explain-error.mts"
 import { readModerationRuleSections } from "./read-moderation-rules.mts"
 import {
   addJudgedComment,
@@ -42,17 +43,46 @@ export interface CheckContext {
   report: RunReport
 }
 
+// Turns any failure of the step into an
+// error that has a plain explanation
+async function explainFailure<T>(
+  step: () => Promise<T>,
+  text: string,
+  todo: string | null,
+) {
+  try {
+    return await step()
+  } catch (error) {
+    throw new ExplainedError(text, todo, error)
+  }
+}
+
 async function processComment(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
-  const moderationRules = await readModerationRuleSections()
+  const moderationRules = await explainFailure(
+    readModerationRuleSections,
+    "The rules document could not be " +
+      "loaded, so comments were not " +
+      "judged.",
+    "Check the RULES_DOCUMENT_URL setting " +
+      "and that the document can be " +
+      "opened by anyone with the link.",
+  )
   const verdict = await classifyWithClaude(comment.text, moderationRules)
   const wasAlreadyHidden = comment.hidden === true
   const shouldHide = verdict.isSpam && context.isHidingEnabled && !wasAlreadyHidden
 
   if (shouldHide) {
-    await platform.hideComment(comment.id)
+    await explainFailure(
+      () => platform.hideComment(comment.id),
+      `${platform.name}: a comment was ` +
+        "judged as spam but could not be " +
+        "hidden. It is tried again in the " +
+        "next run.",
+      null,
+    )
   }
 
-  await recordDecision(context.decisions, {
+  const decision = {
     platform: platform.name,
     commentId: comment.id,
     postUrl: post.permalink,
@@ -63,7 +93,20 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
     hidden: shouldHide,
     wasAlreadyHidden,
     decidedAt: new Date(),
-  }, context.lastRunAt)
+  }
+
+  await explainFailure(
+    () => recordDecision(
+      context.decisions,
+      decision,
+      context.lastRunAt,
+    ),
+    `${platform.name}: a comment was ` +
+      "judged but the decision could not " +
+      "be saved. It is judged again in " +
+      "the next run.",
+    null,
+  )
 
   addJudgedComment(
     context.report,
@@ -73,6 +116,22 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
   )
 }
 
+function describeCommentFailure(
+  platformName: string,
+  error: unknown,
+) {
+  if (error instanceof ExplainedError) {
+    return error.explanation
+  }
+
+  return {
+    text: `${platformName}: one comment ` +
+      "could not be judged. It is tried " +
+      "again in the next run.",
+    todo: null,
+  }
+}
+
 // Never throws, so one failed comment does not stop the others in its batch
 async function processCommentSafely(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
   try {
@@ -80,12 +139,16 @@ async function processCommentSafely(platform: Platform, comment: Comment, post: 
 
     return true
   } catch (error) {
+    const { text, todo } =
+      describeCommentFailure(
+        platform.name,
+        error,
+      )
+
     addRunProblem(
       context.report,
-      `${platform.name}: one comment could ` +
-        "not be judged. It is tried again " +
-        "in the next run.",
-      null,
+      text,
+      todo,
       error,
     )
 
@@ -147,6 +210,10 @@ async function checkPost(
     waitingCount -= batch.length
   }
 
+  if (waitingCount > 0) {
+    context.report.timeLimitHit = true
+  }
+
   addRunPost(context.report, {
     platform: platform.name,
     postUrl: post.permalink,
@@ -159,6 +226,35 @@ async function checkPost(
   })
 }
 
+// Never throws, so one broken post does
+// not stop the other posts
+async function checkPostSafely(
+  platform: Platform,
+  post: Post,
+  context: CheckContext,
+) {
+  try {
+    await checkPost(platform, post, context)
+  } catch (error) {
+    addRunProblem(
+      context.report,
+      `${platform.name}: one post could ` +
+        "not be checked. The other posts " +
+        "were checked.",
+      null,
+      error,
+    )
+
+    addRunPost(context.report, {
+      platform: platform.name,
+      postUrl: post.permalink,
+      postCaption: post.caption,
+      newComments: 0,
+      result: "Could not be checked",
+    })
+  }
+}
+
 export async function checkPlatform(
   platform: Platform,
   context: CheckContext,
@@ -166,7 +262,7 @@ export async function checkPlatform(
   const posts = await platform.listRecentPosts()
 
   for (const post of posts) {
-    await checkPost(platform, post, context)
+    await checkPostSafely(platform, post, context)
   }
 
   const newComments = context.report.posts

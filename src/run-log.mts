@@ -26,6 +26,7 @@ export interface RunReport {
   commentIdsByPlatform:
     Record<string, string[]>
   hiddenCount: number
+  timeLimitHit: boolean
   problemTexts: string[]
   todos: string[]
   technicalDetails: string[]
@@ -39,6 +40,7 @@ export interface RunRecord {
   events: RunEvent[]
   posts: RunPost[]
   commentIds: string[]
+  timeLimitHit: boolean
   technicalDetails: string | null
 }
 
@@ -55,6 +57,7 @@ export function createRunReport(
     posts: [],
     commentIdsByPlatform: {},
     hiddenCount: 0,
+    timeLimitHit: false,
     problemTexts: [],
     todos: [],
     technicalDetails: [],
@@ -94,10 +97,14 @@ export function addRunProblem(
     : String(error)
 
   addRunEvent(report, "warn", text)
-  report.problemTexts.push(text)
   report.technicalDetails.push(details)
 
-  if (todo !== null) {
+  // The same problem is told only once
+  if (!report.problemTexts.includes(text)) {
+    report.problemTexts.push(text)
+  }
+
+  if (todo !== null && !report.todos.includes(todo)) {
     report.todos.push(todo)
   }
 }
@@ -189,6 +196,7 @@ export function buildRunRecord(
     commentIds: Object.values(
       report.commentIdsByPlatform,
     ).flat(),
+    timeLimitHit: report.timeLimitHit,
     technicalDetails: details.length > 0
       ? details.join("\n\n")
       : null,
@@ -211,6 +219,7 @@ export function buildUnfinishedRecord(
     events: [],
     posts: [],
     commentIds: [],
+    timeLimitHit: false,
     technicalDetails: null,
   }
 }
@@ -230,6 +239,29 @@ export async function loadRunLog() {
     )
 
   return runLog ?? { runs: [] }
+}
+
+// Counts this run and the runs right
+// before it that ran out of time
+export async function countTimeLimitRunsInRow(
+  startedAt: Date,
+) {
+  const { runs } = await loadRunLog()
+  const thisRun = startedAt.toISOString()
+  const earlierRuns = runs.filter(
+    (run) => run.startedAt !== thisRun,
+  )
+  let count = 1
+
+  for (const run of earlierRuns) {
+    if (!run.timeLimitHit) {
+      break
+    }
+
+    count += 1
+  }
+
+  return count
 }
 
 // Newest run first, oldest runs are dropped.

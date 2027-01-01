@@ -8,6 +8,21 @@ export interface ErrorExplanation {
   todo: string | null
 }
 
+// An error that already has a plain
+// explanation for the run log
+export class ExplainedError extends Error {
+  explanation: ErrorExplanation
+
+  constructor(
+    text: string,
+    todo: string | null,
+    cause: unknown,
+  ) {
+    super(text, { cause })
+    this.explanation = { text, todo }
+  }
+}
+
 function isMissingSetting(message: string) {
   return message.endsWith(" is not set")
 }
@@ -77,6 +92,10 @@ export function explainPlatformError(
   platformName: string,
   error: unknown,
 ): ErrorExplanation {
+  if (error instanceof ExplainedError) {
+    return error.explanation
+  }
+
   const message = error instanceof Error
     ? error.message
     : String(error)

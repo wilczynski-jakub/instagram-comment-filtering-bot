@@ -6,13 +6,17 @@ import { createFacebookPlatform } from "../../src/facebook-api.mts"
 import { createInstagramPlatform } from "../../src/instagram-api.mts"
 import { readResetDate } from "../../src/read-moderation-rules.mts"
 import { chooseModel } from "../../src/choose-model.mts"
-import { explainPlatformError } from "../../src/explain-error.mts"
+import {
+  ExplainedError,
+  explainPlatformError,
+} from "../../src/explain-error.mts"
 import { summarizeProblems } from "../../src/summarize-run.mts"
 import {
   addRunEvent,
   addRunProblem,
   buildRunRecord,
   buildUnfinishedRecord,
+  countTimeLimitRunsInRow,
   createRunReport,
   describeRunInCode,
   saveRunRecord,
@@ -20,6 +24,7 @@ import {
 import type { RunReport } from "../../src/run-log.mts"
 
 const TIME_BUDGET_MS = 8000
+const TIME_LIMIT_PROBLEM_RUNS = 3
 
 // Catches everything, so that a failure of one platform does not stop the other
 async function checkPlatformSafely(
@@ -63,6 +68,18 @@ async function runChecks(
   const { decisions } = await loadDecisionLog()
   await recordBotRun(decisions, lastRunAt)
   const resetDate = await readResetDate()
+    .catch((error) => {
+      throw new ExplainedError(
+        "The rules document could not " +
+          "be loaded, so nothing was " +
+          "checked.",
+        "Check the RULES_DOCUMENT_URL " +
+          "setting and that the document " +
+          "can be opened by anyone with " +
+          "the link.",
+        error,
+      )
+    })
   const checkedCommentIds = listCheckedCommentIds(decisions, resetDate)
 
   addRunEvent(
@@ -88,6 +105,46 @@ async function runChecks(
 
   await checkPlatformSafely("Instagram", createInstagramPlatform, context)
   await checkPlatformSafely("Facebook", createFacebookPlatform, context)
+}
+
+// Running out of time once in a while is
+// normal. Only several runs in a row are
+// a problem.
+async function judgeTimeLimit(
+  report: RunReport,
+) {
+  if (!report.timeLimitHit) {
+    return
+  }
+
+  const inRow = await countTimeLimitRunsInRow(
+    report.startedAt,
+  )
+
+  if (inRow < TIME_LIMIT_PROBLEM_RUNS) {
+    addRunEvent(
+      report,
+      "info",
+      "Time ran out, so the rest waits " +
+        "for the next run. When this " +
+        "happens sometimes, it is normal. " +
+        "It is a problem only when it " +
+        "happens often, a few times in " +
+        "a row.",
+    )
+
+    return
+  }
+
+  addRunProblem(
+    report,
+    `Time ran out in ${inRow} runs in a ` +
+      "row, so some comments wait longer " +
+      "than usual.",
+    "If this keeps happening, tell a " +
+      "developer.",
+    new Error("Time budget used up"),
+  )
 }
 
 // Claude writes the summary only when there
@@ -120,6 +177,8 @@ async function saveFinishedRun(
   report: RunReport,
 ) {
   try {
+    await judgeTimeLimit(report)
+
     const summary = await chooseSummary(report)
     const record = buildRunRecord(report, summary)
 
@@ -143,6 +202,19 @@ async function saveUnfinishedRun(
   }
 }
 
+function describeRunFailure(error: unknown) {
+  if (error instanceof ExplainedError) {
+    return error.explanation
+  }
+
+  return {
+    text: "The run stopped because of an " +
+      "unexpected problem.",
+    todo: "If this keeps happening, show " +
+      "the technical details to a developer.",
+  }
+}
+
 export default async () => {
   const startedAt = new Date()
   const report = createRunReport(startedAt)
@@ -152,14 +224,10 @@ export default async () => {
   try {
     await runChecks(report, startedAt)
   } catch (error) {
-    addRunProblem(
-      report,
-      "The run stopped because of an " +
-        "unexpected problem.",
-      "If this keeps happening, show the " +
-        "technical details to a developer.",
-      error,
-    )
+    const { text, todo } =
+      describeRunFailure(error)
+
+    addRunProblem(report, text, todo, error)
   } finally {
     await saveFinishedRun(report)
   }
