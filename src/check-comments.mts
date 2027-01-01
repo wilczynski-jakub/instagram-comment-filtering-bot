@@ -2,6 +2,13 @@ import { classifyWithClaude } from "./classify-with-claude.mts"
 import { recordBotRun, recordDecision } from "./decision-store.mts"
 import type { StoredDecision } from "./decision-store.mts"
 import { readModerationRuleSections } from "./read-moderation-rules.mts"
+import {
+  addJudgedComment,
+  addRunEvent,
+  addRunPost,
+  addRunProblem,
+} from "./run-log.mts"
+import type { RunReport } from "./run-log.mts"
 
 const COMMENTS_PER_BATCH = 3
 
@@ -32,6 +39,7 @@ export interface CheckContext {
   isHidingEnabled: boolean
   deadline: number
   lastRunAt: Date
+  report: RunReport
 }
 
 async function processComment(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
@@ -56,23 +64,54 @@ async function processComment(platform: Platform, comment: Comment, post: Post, 
     wasAlreadyHidden,
     decidedAt: new Date(),
   }, context.lastRunAt)
-  console.log(`${platform.name} comment ${comment.id}: spam=${verdict.isSpam}, hidden=${shouldHide}, already hidden=${wasAlreadyHidden}`)
+
+  addJudgedComment(
+    context.report,
+    platform.name,
+    comment.id,
+    shouldHide,
+  )
 }
 
 // Never throws, so one failed comment does not stop the others in its batch
 async function processCommentSafely(platform: Platform, comment: Comment, post: Post, context: CheckContext) {
   try {
     await processComment(platform, comment, post, context)
+
+    return true
   } catch (error) {
-    console.error(
-      `${platform.name} comment ${comment.id} stays unchecked:`,
+    addRunProblem(
+      context.report,
+      `${platform.name}: one comment could ` +
+        "not be judged. It is tried again " +
+        "in the next run.",
+      null,
       error,
     )
+
+    return false
   }
 }
 
 function listCommentsToCheck(platform: Platform, comments: Comment[], context: CheckContext) {
   return comments.filter((comment) => comment.authorId !== platform.ownAuthorId && !context.checkedCommentIds.has(comment.id))
+}
+
+function describePostResult(
+  failedCount: number,
+  waitingCount: number,
+) {
+  const parts: string[] = []
+
+  if (failedCount > 0) {
+    parts.push(`${failedCount} not judged`)
+  }
+
+  if (waitingCount > 0) {
+    parts.push(`${waitingCount} wait for the next run`)
+  }
+
+  return parts.join(", ") || "Checked"
 }
 
 async function checkPost(
@@ -81,29 +120,64 @@ async function checkPost(
   context: CheckContext,
 ) {
   const comments = await platform.listComments(post.id)
-  console.log(
-    `${platform.name} post ${post.id}: ` +
-      `${comments.length} comments visible to the API`,
-  )
-
   const commentsToCheck = listCommentsToCheck(platform, comments, context)
+  let failedCount = 0
+  let waitingCount = commentsToCheck.length
 
   for (let start = 0; start < commentsToCheck.length; start += COMMENTS_PER_BATCH) {
     if (Date.now() > context.deadline) {
-      console.log("Time budget used up, the rest waits for the next run")
-      return
+      break
     }
 
     const batch = commentsToCheck.slice(start, start + COMMENTS_PER_BATCH)
-    await Promise.all(batch.map((comment) => processCommentSafely(platform, comment, post, context)))
+    const results = await Promise.all(
+      batch.map((comment) =>
+        processCommentSafely(
+          platform,
+          comment,
+          post,
+          context,
+        ),
+      ),
+    )
+
+    failedCount += results
+      .filter((isDone) => !isDone)
+      .length
+    waitingCount -= batch.length
   }
+
+  addRunPost(context.report, {
+    platform: platform.name,
+    postUrl: post.permalink,
+    postCaption: post.caption,
+    newComments: commentsToCheck.length,
+    result: describePostResult(
+      failedCount,
+      waitingCount,
+    ),
+  })
 }
 
 export async function checkPlatform(
   platform: Platform,
   context: CheckContext,
 ) {
-  for (const post of await platform.listRecentPosts()) {
+  const posts = await platform.listRecentPosts()
+
+  for (const post of posts) {
     await checkPost(platform, post, context)
   }
+
+  const newComments = context.report.posts
+    .filter((it) => it.platform === platform.name)
+    .reduce((sum, it) => sum + it.newComments, 0)
+
+  addRunEvent(
+    context.report,
+    "info",
+    `${platform.name}: looked at ` +
+      `${posts.length} posts, ` +
+      `${newComments} new comments.`,
+  )
 }
