@@ -7,6 +7,7 @@ const BOT_SILENCE_WARNING_MINUTES = 15
 const URL_SCHEME_PATTERN = /^https?:\/\/(www\.)?/
 const FILTER_CAPTION_LENGTH = 50
 const CUT_MARK = " [...]"
+const POST_TITLE_LENGTH = 40
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag)
@@ -41,6 +42,20 @@ function buildPostLink(postUrl) {
   postLink.rel = "noopener"
 
   return postLink
+}
+
+function shortenText(text, maxLength) {
+  const characters = Array.from(
+    text.replace(/\s+/g, " ").trim(),
+  )
+
+  if (characters.length <= maxLength) {
+    return characters.join("")
+  }
+
+  return characters
+    .slice(0, maxLength)
+    .join("") + CUT_MARK
 }
 
 function describePostForFilter(postUrl, postCaption) {
@@ -114,43 +129,90 @@ function buildDecisionElement(decision) {
   return element
 }
 
-function buildPostRow(post) {
-  const row = createElement("tr")
-  const postCell = createElement("td")
+function buildPostHead(post) {
+  const head = createElement("div", "post-head")
+  const caption = post.postCaption
+    ? shortenText(
+      post.postCaption,
+      POST_TITLE_LENGTH,
+    )
+    : "(no text)"
 
-  if (post.postCaption) {
-    postCell.append(createElement("div", "", post.postCaption))
-  }
+  const title = createElement(
+    "span",
+    "post-title",
+    caption,
+  )
+  const count = createElement(
+    "span",
+    "post-count",
+    post.newComments + " new",
+  )
 
-  postCell.append(buildPostLink(post.postUrl))
-  row.append(createElement("td", "", post.platform))
-  row.append(postCell)
-  row.append(createElement("td", "num", String(post.newComments)))
-  row.append(createElement("td", "", post.result))
+  title.title = post.postCaption ?? ""
+  head.append(
+    createElement(
+      "span",
+      "post-platform",
+      post.platform,
+    ),
+    title,
+    buildPostLink(post.postUrl),
+  )
 
-  return row
+  head.append(
+    count,
+    createElement(
+      "span",
+      "post-result",
+      post.result,
+    ),
+  )
+
+  return head
 }
 
-function buildRunPosts(run) {
-  const element = createElement("details", "run-details")
-  const table = createElement("table")
-  const head = createElement("tr")
-  const body = createElement("tbody")
+function buildPostGroup(post, entries) {
+  const element = createElement(
+    "div",
+    "post-group",
+  )
+  const decisionElements = entries.map(
+    (entry) => entry.element,
+  )
 
-  element.append(createElement("summary", "", "Details: " + run.posts.length + " posts looked at"))
-
-  for (const label of ["Platform", "Post", "New comments", "Result"]) {
-    head.append(createElement("th", "", label))
-  }
-
-  body.append(...run.posts.map(buildPostRow))
-
-  const thead = createElement("thead")
-  thead.append(head)
-  table.append(thead, body)
-  element.append(table)
+  element.append(buildPostHead(post))
+  element.append(...decisionElements)
 
   return element
+}
+
+function buildPostGroups(run, entries) {
+  const posts = run?.posts ?? []
+  const unassigned = new Set(entries)
+  const elements = []
+
+  for (const post of posts) {
+    const postEntries = entries.filter(
+      (entry) =>
+        entry.decision.postUrl
+          === post.postUrl,
+    )
+
+    for (const entry of postEntries) {
+      unassigned.delete(entry)
+    }
+
+    elements.push(
+      buildPostGroup(post, postEntries),
+    )
+  }
+
+  for (const entry of unassigned) {
+    elements.push(entry.element)
+  }
+
+  return elements
 }
 
 function buildEventLine(event) {
@@ -235,15 +297,13 @@ function buildRunElement(run, decisionEntries) {
 
   element.append(buildRunHead(run))
 
-  if (run?.posts.length > 0) {
-    element.append(buildRunPosts(run))
-  }
-
   if (isProblem) {
     element.append(buildProblemBox(run))
   }
 
-  element.append(...decisionEntries.map((entry) => entry.element))
+  element.append(
+    ...buildPostGroups(run, decisionEntries),
+  )
 
   return element
 }
@@ -363,6 +423,26 @@ function isRunVisible(
     : !isFiltering
 }
 
+function updatePostGroups(
+  runElement,
+  isFiltering,
+) {
+  const postGroups =
+    runElement.querySelectorAll(
+      ".post-group",
+    )
+
+  for (const postGroup of postGroups) {
+    const visibleDecision =
+      postGroup.querySelector(
+        ".decision:not([hidden])",
+      )
+
+    postGroup.hidden =
+      isFiltering && !visibleDecision
+  }
+}
+
 function applyFilters(groups, activeStatuses) {
   const runFilter =
     document.getElementById("run-filter").value
@@ -384,6 +464,11 @@ function applyFilters(groups, activeStatuses) {
       entry.element.hidden = !isVisible
       visibleEntryCount += isVisible ? 1 : 0
     }
+
+    updatePostGroups(
+      group.element,
+      isFiltering,
+    )
 
     const isGroupVisible = isRunVisible(
       group,

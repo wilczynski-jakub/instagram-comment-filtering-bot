@@ -337,42 +337,47 @@
   color: var(--text);
 }
 
-.run-details {
-  margin: 0 0 10px;
+.post-group {
+  margin: 0 0 12px;
 }
 
-.run-details > summary {
-  color: #c4b5fd;
+.post-head {
+  display: grid;
+  grid-template-columns:
+    80px 48ch minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(164, 178, 214, .08);
   font-size: 13px;
-  cursor: pointer;
+  white-space: nowrap;
+  overflow-x: auto;
 }
 
-.run-details table {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.run-details th {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--line);
+.post-platform {
   color: var(--faint);
-  font-weight: 400;
-  font-variant: small-caps;
-  letter-spacing: .05em;
-  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
 }
 
-.run-details td {
-  padding: 4px 8px;
-  border-bottom: 1px solid rgba(164, 178, 214, .08);
-  vertical-align: top;
-  overflow-wrap: anywhere;
+.post-title {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
 }
 
-.run-details td.num {
-  text-align: center;
+.post-head .inline-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.post-count,
+.post-result {
+  color: var(--faint);
+  font-size: 12px;
 }
 
 .empty {
