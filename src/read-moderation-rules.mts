@@ -2,9 +2,26 @@ import { parseDateText } from "./date-text.mts"
 import { readRequiredSetting } from "./environment.mts"
 
 const RESET_HEADING = "RESET"
+const OPTIONS_HEADING = "OPTIONS"
 const MAX_RULES_LENGTH = 20000
 const REQUEST_TIMEOUT_MS = 8000
 const CACHE_LIFETIME_MS = 60000
+
+// Used when the document has no such option
+const DEFAULT_OPTIONS = {
+  INSTAGRAM_MAX_POSTS: 10,
+  FACEBOOK_MAX_POSTS: 10,
+  INSTAGRAM_MAX_COMMENTS_PER_POST: 50,
+  FACEBOOK_MAX_COMMENTS_PER_POST: 50,
+}
+
+export type OptionName =
+  keyof typeof DEFAULT_OPTIONS
+
+export interface BotOptions {
+  values: Record<OptionName, number>
+  fromDocument: OptionName[]
+}
 
 let cachedRules = { text: "", expiresAt: 0 }
 
@@ -30,6 +47,9 @@ export function extractModerationRuleSections(text: string): ModerationRuleSecti
       currentSection = heading
     } else if (heading === RESET_HEADING) {
       currentSection = "RESET"
+    } else if (heading === OPTIONS_HEADING) {
+      // Options are not rules for Claude
+      currentSection = null
     } else if (currentSection) {
       sections[currentSection].push(line)
     }
@@ -46,6 +66,69 @@ export function extractModerationRuleSections(text: string): ModerationRuleSecti
   }
 
   return result
+}
+
+function isKnownOption(
+  name: string,
+): name is OptionName {
+  return Object.hasOwn(DEFAULT_OPTIONS, name)
+}
+
+// Meta allows at most 100 posts per request
+const MAX_POSTS_LIMIT = 100
+
+function isAllowedValue(
+  name: OptionName,
+  value: string,
+) {
+  if (!/^[1-9]\d*$/.test(value)) {
+    return false
+  }
+
+  const isPostsOption =
+    name.endsWith("_MAX_POSTS")
+
+  return !isPostsOption ||
+    Number(value) <= MAX_POSTS_LIMIT
+}
+
+function toHeading(line: string) {
+  return line
+    .trim()
+    .replace(/^#+\s*/, "")
+    .replace(/:$/, "")
+    .trim()
+    .toUpperCase()
+}
+
+// Looks only for a name line followed by
+// a number line, inside the OPTIONS section
+export function extractOptions(text: string) {
+  const lines = text.split(/\r?\n/)
+  const found: Partial<Record<OptionName, number>> = {}
+  let isInOptions = false
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index].trim()
+    const heading = toHeading(line)
+
+    if (heading === OPTIONS_HEADING) {
+      isInOptions = true
+    } else if (
+      ["HIDE", "KEEP", RESET_HEADING]
+        .includes(heading)
+    ) {
+      isInOptions = false
+    } else if (isInOptions && isKnownOption(line)) {
+      const value = lines[index + 1]?.trim() ?? ""
+
+      if (isAllowedValue(line, value)) {
+        found[line] = Number(value)
+      }
+    }
+  }
+
+  return found
 }
 
 async function downloadRules() {
@@ -77,6 +160,19 @@ export async function readModerationRules() {
   }
 
   return cachedRules.text
+}
+
+export async function readOptions(): Promise<BotOptions> {
+  const found = extractOptions(
+    await readModerationRules(),
+  )
+
+  return {
+    values: { ...DEFAULT_OPTIONS, ...found },
+    fromDocument: Object.keys(
+      found,
+    ) as OptionName[],
+  }
 }
 
 export async function readModerationRuleSections() {

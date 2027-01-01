@@ -4,7 +4,11 @@ import type { CheckContext, Platform } from "../../src/check-comments.mts"
 import { listCheckedCommentIds, loadDecisionLog, recordBotRun } from "../../src/decision-store.mts"
 import { createFacebookPlatform } from "../../src/facebook-api.mts"
 import { createInstagramPlatform } from "../../src/instagram-api.mts"
-import { readResetDate } from "../../src/read-moderation-rules.mts"
+import { readOptions, readResetDate } from "../../src/read-moderation-rules.mts"
+import type {
+  BotOptions,
+  OptionName,
+} from "../../src/read-moderation-rules.mts"
 import { chooseModel } from "../../src/choose-model.mts"
 import {
   ExplainedError,
@@ -59,6 +63,36 @@ async function checkPlatformSafely(
   }
 }
 
+// An option that could not be read from
+// the document is a problem. The default
+// value is used instead.
+function reportUnreadOptions(
+  report: RunReport,
+  options: BotOptions,
+) {
+  const unread = Object.keys(options.values)
+    .filter((name) => !options.fromDocument
+      .includes(name as OptionName))
+
+  if (unread.length === 0) {
+    return
+  }
+
+  const list = unread.join(", ")
+
+  addRunProblem(
+    report,
+    "Options not read from the " +
+      `document: ${list}. Default ` +
+      "values were used.",
+    "In the OPTIONS table put the name " +
+      "in the first column and a whole " +
+      "number in the second column. " +
+      "Posts: at most 100.",
+    new Error(`Unread options: ${list}`),
+  )
+}
+
 async function runChecks(
   report: RunReport,
   lastRunAt: Date,
@@ -94,6 +128,10 @@ async function runChecks(
 
   addRunEvent(report, "info", modelChoice.note)
 
+  const options = await readOptions()
+
+  reportUnreadOptions(report, options)
+
   const context = {
     decisions,
     checkedCommentIds,
@@ -103,8 +141,25 @@ async function runChecks(
     report,
   }
 
-  await checkPlatformSafely("Instagram", createInstagramPlatform, context)
-  await checkPlatformSafely("Facebook", createFacebookPlatform, context)
+  await checkPlatformSafely(
+    "Instagram",
+    () => createInstagramPlatform(
+      options.values.INSTAGRAM_MAX_POSTS,
+      options.values
+        .INSTAGRAM_MAX_COMMENTS_PER_POST,
+    ),
+    context,
+  )
+
+  await checkPlatformSafely(
+    "Facebook",
+    () => createFacebookPlatform(
+      options.values.FACEBOOK_MAX_POSTS,
+      options.values
+        .FACEBOOK_MAX_COMMENTS_PER_POST,
+    ),
+    context,
+  )
 }
 
 // Running out of time once in a while is

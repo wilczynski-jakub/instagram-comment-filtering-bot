@@ -1,7 +1,6 @@
 import type { Comment, Platform, Post } from "./check-comments.mts"
 import { callGraphApi } from "./graph-api.mts"
 
-const RECENT_POSTS_LIMIT = 10
 const COMMENTS_PER_PAGE_LIMIT = 50
 const REQUEST_TIMEOUT_MS = 8000
 
@@ -27,10 +26,13 @@ function callFacebookApi(path: string, accessToken: string, method = "GET") {
 async function listRecentPosts(
   pageId: string,
   accessToken: string,
+  maxPosts: number,
 ): Promise<Post[]> {
   const fields = "id,message,permalink_url"
   const page = await callFacebookApi(
-    `${pageId}/published_posts?fields=${fields}&limit=${RECENT_POSTS_LIMIT}`,
+    `${pageId}/published_posts` +
+      `?fields=${fields}` +
+      `&limit=${maxPosts}`,
     accessToken,
   )
 
@@ -42,7 +44,11 @@ async function listRecentPosts(
 }
 
 // filter=stream returns comments and replies of all levels in one list
-async function listAllComments(postId: string, accessToken: string) {
+async function listAllComments(
+  postId: string,
+  accessToken: string,
+  maxComments: number,
+) {
   const path =
     `${postId}/comments?filter=stream&fields=id,message,from,is_hidden` +
     `&limit=${COMMENTS_PER_PAGE_LIMIT}`
@@ -56,18 +62,19 @@ async function listAllComments(postId: string, accessToken: string) {
     cursorParameter = page.paging?.next
       ? `&after=${encodeURIComponent(page.paging.cursors.after)}`
       : ""
-  } while (cursorParameter)
+  } while (cursorParameter && comments.length < maxComments)
 
-  return comments
+  return comments.slice(0, maxComments)
 }
 
 async function listComments(
   postId: string,
   accessToken: string,
+  maxComments: number,
 ): Promise<Comment[]> {
   const comments: Comment[] = []
 
-  for (const comment of await listAllComments(postId, accessToken)) {
+  for (const comment of await listAllComments(postId, accessToken, maxComments)) {
     // A comment with only a sticker or a photo has no text to judge
     if (comment.message) {
       comments.push({
@@ -86,7 +93,10 @@ async function hideComment(commentId: string, accessToken: string) {
   await callFacebookApi(`${commentId}?is_hidden=true`, accessToken, "POST")
 }
 
-export function createFacebookPlatform(): Platform | null {
+export function createFacebookPlatform(
+  maxPosts: number,
+  maxComments: number,
+): Platform | null {
   const pageId = Netlify.env.get("FACEBOOK_PAGE_ID")
   const accessToken = Netlify.env.get("FACEBOOK_PAGE_ACCESS_TOKEN")
 
@@ -97,8 +107,8 @@ export function createFacebookPlatform(): Platform | null {
   return {
     name: "Facebook",
     ownAuthorId: pageId,
-    listRecentPosts: () => listRecentPosts(pageId, accessToken),
-    listComments: postId => listComments(postId, accessToken),
+    listRecentPosts: () => listRecentPosts(pageId, accessToken, maxPosts),
+    listComments: postId => listComments(postId, accessToken, maxComments),
     hideComment: commentId => hideComment(commentId, accessToken),
   }
 }

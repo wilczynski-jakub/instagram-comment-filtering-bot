@@ -2,9 +2,6 @@ import type { Platform } from "./check-comments.mts"
 import { readRequiredSetting } from "./environment.mts"
 import { callGraphApi } from "./graph-api.mts"
 
-const RECENT_POSTS_LIMIT = 10
-const COMMENTS_PER_POST_LIMIT = 50
-
 export interface InstagramPost {
   id: string
   permalink: string
@@ -20,8 +17,17 @@ export interface InstagramComment {
   replies?: { data: InstagramComment[] }
 }
 
-export async function listRecentPosts(accountId: string, accessToken: string): Promise<InstagramPost[]> {
-  const page = await callGraphApi(`${accountId}/media?fields=id,permalink,caption&limit=${RECENT_POSTS_LIMIT}`, accessToken)
+export async function listRecentPosts(
+  accountId: string,
+  accessToken: string,
+  maxPosts: number,
+): Promise<InstagramPost[]> {
+  const page = await callGraphApi(
+    `${accountId}/media?fields=id,` +
+      `permalink,caption` +
+      `&limit=${maxPosts}`,
+    accessToken,
+  )
 
   return page.data.map((post: InstagramPost) => ({
     id: post.id,
@@ -30,31 +36,56 @@ export async function listRecentPosts(accountId: string, accessToken: string): P
   }))
 }
 
-export async function listComments(postId: string, accessToken: string): Promise<InstagramComment[]> {
+export async function listComments(
+  postId: string,
+  accessToken: string,
+  maxComments: number,
+): Promise<InstagramComment[]> {
   const commentFields = "id,text,username,timestamp,hidden"
   const fields = `${commentFields},replies{${commentFields}}`
   const page = await callGraphApi(
-    `${postId}/comments?fields=${encodeURIComponent(fields)}&limit=${COMMENTS_PER_POST_LIMIT}`,
+    `${postId}/comments?fields=` +
+      `${encodeURIComponent(fields)}` +
+      `&limit=${maxComments}`,
     accessToken,
   )
+  const all = page.data.flatMap(
+    (comment: InstagramComment) => [
+      comment,
+      ...(comment.replies?.data ?? []),
+    ],
+  )
 
-  return page.data.flatMap((comment: InstagramComment) => [comment, ...(comment.replies?.data ?? [])])
+  // Comments and replies count together
+  return all.slice(0, maxComments)
 }
 
 export async function hideComment(commentId: string, accessToken: string) {
   await callGraphApi(`${commentId}?hide=true`, accessToken, { method: "POST" })
 }
 
-export function createInstagramPlatform(): Platform {
+export function createInstagramPlatform(
+  maxPosts: number,
+  maxComments: number,
+): Platform {
   const accessToken = readRequiredSetting("INSTAGRAM_ACCESS_TOKEN")
   const accountId = readRequiredSetting("INSTAGRAM_ACCOUNT_ID")
 
   return {
     name: "Instagram",
     ownAuthorId: readRequiredSetting("INSTAGRAM_USERNAME"),
-    listRecentPosts: () => listRecentPosts(accountId, accessToken),
+    listRecentPosts: () =>
+      listRecentPosts(
+        accountId,
+        accessToken,
+        maxPosts,
+      ),
     listComments: async postId => {
-      const comments = await listComments(postId, accessToken)
+      const comments = await listComments(
+        postId,
+        accessToken,
+        maxComments,
+      )
 
       return comments.map(comment => ({
         ...comment,
