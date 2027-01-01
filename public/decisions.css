@@ -129,6 +129,12 @@
   font-style: italic;
 }
 
+/* Smaller than a known date, so the
+   longer text takes less room */
+.when.unknown {
+  font-size: 10px;
+}
+
 .author {
   flex: none;
   width: 150px;
