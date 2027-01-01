@@ -338,7 +338,11 @@
 }
 
 .post-group {
-  margin: 0 0 12px;
+  margin: 0 0 18px;
+}
+
+.post-group .decision {
+  margin-left: 12px;
 }
 
 .empty-posts {
