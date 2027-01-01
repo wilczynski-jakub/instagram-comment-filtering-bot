@@ -3,6 +3,7 @@ const STATUS_EXPLANATIONS = {
   WOULD_HIDE: "The comment breaks the rules, but the bot did not hide it: hiding was turned off (trial mode) or the comment was already hidden.",
   WOULD_KEEP: "The comment follows the rules, but it was already hidden when the bot checked it. The bot never unhides comments.",
 }
+const BOT_SILENCE_WARNING_MINUTES = 15
 const URL_SCHEME_PATTERN = /^https?:\/\/(www\.)?/
 const FILTER_CAPTION_LENGTH = 50
 const CUT_MARK = " [...]"
@@ -68,9 +69,14 @@ function buildRulesElement(moderationRules) {
   }
 
   const element = createElement("details", "rules")
-  element.append(createElement("summary", "", "Click to expand rules"))
+  element.append(createElement("summary", "", "Rules used for this decision"))
   addSection(element, "HIDE", createElement("p", "", moderationRules.hide))
   addSection(element, "KEEP", createElement("p", "", moderationRules.keep))
+
+  // Only decisions saved by newer bot versions have it
+  if (moderationRules.reset) {
+    addSection(element, "RESET", createElement("p", "", moderationRules.reset))
+  }
 
   return element
 }
@@ -106,6 +112,144 @@ function buildDecisionElement(decision) {
   element.append(summary, details)
 
   return element
+}
+
+function buildPostRow(post) {
+  const row = createElement("tr")
+  const postCell = createElement("td")
+
+  if (post.postCaption) {
+    postCell.append(createElement("div", "", post.postCaption))
+  }
+
+  postCell.append(buildPostLink(post.postUrl))
+  row.append(createElement("td", "", post.platform))
+  row.append(postCell)
+  row.append(createElement("td", "num", String(post.newComments)))
+  row.append(createElement("td", "", post.result))
+
+  return row
+}
+
+function buildRunPosts(run) {
+  const element = createElement("details", "run-details")
+  const table = createElement("table")
+  const head = createElement("tr")
+  const body = createElement("tbody")
+
+  element.append(createElement("summary", "", "Details: " + run.posts.length + " posts looked at"))
+
+  for (const label of ["Platform", "Post", "New comments", "Result"]) {
+    head.append(createElement("th", "", label))
+  }
+
+  body.append(...run.posts.map(buildPostRow))
+
+  const thead = createElement("thead")
+  thead.append(head)
+  table.append(thead, body)
+  element.append(table)
+
+  return element
+}
+
+function buildEventLine(event) {
+  const line = createElement("div", "log-line")
+  const labels = { info: "Info", warn: "Problem" }
+
+  line.append(createElement("span", "t", event.time))
+  line.append(createElement("span", "lvl " + event.level, labels[event.level]))
+  line.append(createElement("span", "msg", event.text))
+
+  return line
+}
+
+function buildProblemBox(run) {
+  const box = createElement("div", "problem-box")
+
+  if (run.todo) {
+    addSection(box, "What to do", createElement("p", "todo", run.todo))
+  }
+
+  if (run.events.length > 0) {
+    box.append(createElement("h3", "", "Log of this run"))
+    box.append(...run.events.map(buildEventLine))
+  }
+
+  if (run.technicalDetails) {
+    const technical = createElement("details")
+    technical.append(createElement("summary", "", "Technical details (for a developer)"))
+    technical.append(createElement("pre", "", run.technicalDetails))
+    box.append(technical)
+  }
+
+  return box
+}
+
+// Uses formatKyivDate from index.js
+function buildRunHead(run) {
+  const head = createElement("div", "run-head")
+
+  if (run === null) {
+    head.append(createElement("span", "run-summary", "Earlier decisions, saved before the run log existed"))
+
+    return head
+  }
+
+  const isProblem = run.status === "PROBLEM"
+
+  head.append(createElement("span", "run-time", formatKyivDate(new Date(run.startedAt))))
+  head.append(createElement("span", "run-badge " + (isProblem ? "problem" : "ok"), run.status))
+  head.append(createElement("span", "run-summary", run.summary))
+
+  return head
+}
+
+// run is null for decisions that belong to no run
+function buildRunElement(run, decisionEntries) {
+  const isProblem = run?.status === "PROBLEM"
+  const element = createElement("div", "run" + (isProblem ? " has-problem" : ""))
+
+  element.append(buildRunHead(run))
+
+  if (run?.posts.length > 0) {
+    element.append(buildRunPosts(run))
+  }
+
+  if (isProblem) {
+    element.append(buildProblemBox(run))
+  }
+
+  element.append(...decisionEntries.map((entry) => entry.element))
+
+  return element
+}
+
+// Runs come newest first. Decisions that belong
+// to no run go into one last group.
+function groupEntriesByRun(entries, runs) {
+  const unassigned = new Set(entries)
+  const groups = []
+
+  for (const run of runs) {
+    const runEntries = entries.filter((entry) => unassigned.has(entry) && run.commentIds.includes(entry.decision.commentId))
+
+    for (const entry of runEntries) {
+      unassigned.delete(entry)
+    }
+
+    groups.push({ run, entries: runEntries })
+  }
+
+  if (unassigned.size > 0) {
+    groups.push({ run: null, entries: [...unassigned] })
+  }
+
+  for (const group of groups) {
+    group.element = buildRunElement(group.run, group.entries)
+  }
+
+  return groups
 }
 
 function buildStatusFilter(status, count, activeStatuses, onChange) {
@@ -162,16 +306,71 @@ function matchesFilters(decision, activeStatuses, platform, postUrl, searchText)
     && searchedText.includes(searchText)
 }
 
-function applyFilters(entries, activeStatuses) {
+function isRunVisible(
+  group,
+  visibleEntryCount,
+  runFilter,
+  isFiltering,
+) {
+  const isProblem =
+    group.run?.status === "PROBLEM"
+  const hasEntries = group.entries.length > 0
+
+  if (runFilter === "problems") {
+    return isProblem
+  }
+
+  if (runFilter === "onlycomments"
+    && !hasEntries) {
+    return false
+  }
+
+  if (runFilter === "comments"
+    && !hasEntries
+    && !isProblem) {
+    return false
+  }
+
+  if (isProblem) {
+    return true
+  }
+
+  return hasEntries
+    ? visibleEntryCount > 0
+    : !isFiltering
+}
+
+function applyFilters(groups, activeStatuses) {
+  const runFilter =
+    document.getElementById("run-filter").value
   const platform = document.getElementById("platform-filter").value
   const postUrl = document.getElementById("post-filter").value
   const searchText = document.getElementById("search").value.trim().toLowerCase()
+  const isFiltering =
+    activeStatuses.size < STATUSES.length
+    || platform !== ""
+    || postUrl !== ""
+    || searchText !== ""
   let visibleCount = 0
 
-  for (const entry of entries) {
-    const isVisible = matchesFilters(entry.decision, activeStatuses, platform, postUrl, searchText)
-    entry.element.hidden = !isVisible
-    visibleCount += isVisible ? 1 : 0
+  for (const group of groups) {
+    let visibleEntryCount = 0
+
+    for (const entry of group.entries) {
+      const isVisible = matchesFilters(entry.decision, activeStatuses, platform, postUrl, searchText)
+      entry.element.hidden = !isVisible
+      visibleEntryCount += isVisible ? 1 : 0
+    }
+
+    const isGroupVisible = isRunVisible(
+      group,
+      visibleEntryCount,
+      runFilter,
+      isFiltering,
+    )
+
+    group.element.hidden = !isGroupVisible
+    visibleCount += isGroupVisible ? 1 : 0
   }
 
   document.getElementById("no-matches").hidden = visibleCount > 0
@@ -183,9 +382,13 @@ function setAllOpen(entries, isOpen) {
   }
 }
 
-function connectFilters(decisions, entries) {
+function connectFilters(decisions, groups) {
+  const entries = groups.flatMap(
+    (group) => group.entries,
+  )
   const activeStatuses = new Set(STATUSES)
-  const onFilterChange = () => applyFilters(entries, activeStatuses)
+  const onFilterChange = () =>
+    applyFilters(groups, activeStatuses)
   const statusFilters = document.getElementById("status-filters")
 
   for (const status of STATUSES) {
@@ -198,6 +401,7 @@ function connectFilters(decisions, entries) {
   document.getElementById("platform-filter").addEventListener("change", onFilterChange)
   document.getElementById("post-filter").addEventListener("change", onFilterChange)
   document.getElementById("search").addEventListener("input", onFilterChange)
+  document.getElementById("run-filter").addEventListener("change", onFilterChange)
   document.getElementById("expand-all").addEventListener("click", () => setAllOpen(entries, true))
   document.getElementById("collapse-all").addEventListener("click", () => setAllOpen(entries, false))
 
@@ -205,22 +409,60 @@ function connectFilters(decisions, entries) {
   onFilterChange()
 }
 
-function showDecisions(decisions) {
+function showDecisions(decisions, runs) {
   const decisionCount = document.getElementById("decision-count")
 
-  if (decisions.length === 0) {
+  if (decisions.length === 0 && runs.length === 0) {
     decisionCount.textContent = "No decisions saved yet."
     return
   }
 
   decisions.sort((first, second) => second.decidedAt.localeCompare(first.decidedAt))
-  decisionCount.textContent = decisions.length + " decisions, newest first"
+  decisionCount.textContent =
+    decisions.length + " decisions in "
+    + runs.length + " runs, newest first"
 
   const entries = decisions.map((decision) => ({ decision, element: buildDecisionElement(decision) }))
-  document.getElementById("decision-list").append(...entries.map((entry) => entry.element))
+  const groups = groupEntriesByRun(entries, runs)
 
-  connectFilters(decisions, entries)
+  document.getElementById("decision-list")
+    .append(...groups.map((group) => group.element))
+
+  connectFilters(decisions, groups)
   document.getElementById("decision-browser").hidden = false
+}
+
+function describeRunWarning(runs, lastRunAt) {
+  const minutes = lastRunAt
+    ? (Date.now() - new Date(lastRunAt)) / 60000
+    : Infinity
+
+  if (minutes > BOT_SILENCE_WARNING_MINUTES) {
+    return "The bot has not run for "
+      + Math.round(minutes)
+      + " minutes. It should run every "
+      + "5 minutes. Check that the site is "
+      + "deployed and the schedule is active."
+  }
+
+  if (runs[0]?.status === "PROBLEM") {
+    return "The latest run had a problem. "
+      + "See its details below."
+  }
+
+  return null
+}
+
+function showRunWarning(runs, lastRunAt) {
+  const warning =
+    document.getElementById("run-warning")
+  const text = describeRunWarning(
+    runs,
+    lastRunAt,
+  )
+
+  warning.textContent = text ?? ""
+  warning.hidden = text === null
 }
 
 // Uses fetchJson and formatKyivDate from index.js
@@ -228,10 +470,13 @@ async function loadDecisions() {
   const lastRun = document.getElementById("last-run")
 
   try {
-    const { lastRunAt, decisions } = await fetchJson("/comment-decisions")
+    const body = await fetchJson("/comment-decisions")
+    const { lastRunAt, decisions } = body
+    const runs = body.runs ?? []
     lastRun.textContent = lastRunAt ? formatKyivDate(new Date(lastRunAt)) : "none yet"
 
-    showDecisions(decisions)
+    showDecisions(decisions, runs)
+    showRunWarning(runs, lastRunAt)
   } catch (error) {
     console.error("Could not load the decisions:", error)
     lastRun.textContent = "unavailable"

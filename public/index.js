@@ -35,6 +35,9 @@ function showDatesStatus() {
 
   document.getElementById("dates").classList.toggle("outdated", isOutdated)
   document.getElementById("dates-status").hidden = false
+
+  // Open when the ZIP is outdated, folded when it is up to date
+  document.getElementById("update-card").open = isOutdated
 }
 
 function displayDate(element, value) {
